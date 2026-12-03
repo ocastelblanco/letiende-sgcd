@@ -1,37 +1,101 @@
-# Comandos del Bot de Telegram — SGCD Le Tiende
+# Uso del bot de Telegram — SGCD Le Tiende
 
-Este documento lista todos los comandos disponibles para los usuarios del bot.
+> Referencia de lo que se puede hacer en el grupo de contenidos y de cómo responde el bot. Describe el comportamiento **vigente** (Fase 4). Se mantiene sincronizada con los workflows `30 - Recibir pieza`, `32 - Enviar a revisión`, `31 - Atender revisión` y `22 - Revisar plazos`; si cambias uno de ellos, actualiza este documento. La tabla de verdad técnica (estados desde los que funciona cada botón) está en [`review-flow.md`](review-flow.md).
 
-## Comandos de ingesta
+El bot **no tiene comandos con barra** (`/algo`): se usa enviando archivos al grupo y tocando los botones de las propuestas.
 
-| Comando / Acción | Descripción |
+## 1. Enviar una pieza
+
+Envía al grupo una imagen, con o sin nota en el pie de foto.
+
+| Qué envías | Qué pasa |
 |---|---|
-| Enviar foto | Ingresa una imagen al pipeline (máx. 20 MB) |
-| Enviar video | Ingesta un video al pipeline (máx. 200 MB) |
-| Enviar documento de imagen | Imagen sin compresión de Telegram |
+| **Foto** (comprimida por Telegram) | Se procesa. |
+| **Archivo de imagen** (sin compresión) | Se procesa igual. |
+| **Video** (MP4 o MOV) | Se guarda, pero **no se procesa**: el video llega en la Fase 6. El bot responde «Por ahora solo proceso imágenes». |
 
-## Botones de revisión (aparecen automáticamente)
+**Formatos y tamaño de imagen:** JPG, PNG o WebP, de hasta **20 MB** (límite de Telegram para que el bot descargue el archivo). Un formato distinto o un archivo más pesado se rechaza con un mensaje que explica por qué y no se crea nada.
 
-| Botón | Acción |
+**El pie de foto es la nota para la IA** (hasta 1.024 caracteres). Si indicas de qué se trata, el texto sale mucho mejor:
+
+- `Libro: título, autor`
+- `Evento: nombre y fecha`
+- `Teatro`, `Conciertos`, `Vinilos`… (el tema general también sirve)
+
+Los datos que escribas ahí (fechas, horas, nombres) son los que la IA debe respetar.
+
+### Mensajes que verás
+
+| Mensaje del bot | Significa |
 |---|---|
-| ✅ Aprobar | Aprueba el contenido y lo programa para publicación |
-| ✏️ Editar | Permite editar el caption antes de aprobar |
-| 🔄 Regenerar | Vuelve a generar el contenido con IA |
-| ❌ Descartar | Descarta el contenido permanentemente |
+| ✅ Recibí tu imagen. La estoy procesando… | El archivo llegó y se creó la pieza |
+| ✅ Tu pieza quedó lista para revisión. | Pasó la generación y la validación; la propuesta se publica en el grupo |
+| ⚠️ No terminé de procesar tu pieza… | Hubo un fallo; el administrador ya recibió el aviso y se reintenta solo si fue temporal |
+| ❌ Formato no soportado… / El archivo supera 20 MB… | Revisa el formato o el peso y vuelve a enviarlo |
+| ⚠️ No pude recibir tu archivo. Ya avisé al administrador. | Fallo al recibirlo; envíalo de nuevo si no avanza |
 
-## Flujo de edición
+Solo se atienden los chats autorizados; en cualquier otro chat el bot no hace nada.
 
-Cuando presionas **✏️ Editar**, el bot solicita el nuevo texto en este orden:
-1. Caption para Instagram (o `/saltar` para mantener el actual)
-2. Confirmación antes de guardar
+## 2. La propuesta de revisión
 
-## Formatos soportados
+Cuando la pieza está lista, el bot publica en el grupo la imagen con el caption de Instagram y sus hashtags, bajo el título «📋 Nuevo contenido para revisar». Si el caption no cabe en el pie de foto (1.024 caracteres visibles), el bot manda el texto completo en un segundo mensaje.
 
-**Imágenes:** JPG, PNG, WebP, GIF (máx. 20 MB)
-**Videos:** MP4, MOV, AVI (máx. 200 MB)
+Hoy solo se genera el caption de **Instagram**. Los de YouTube y TikTok están suspendidos y vuelven con el video.
 
-## Recordatorios automáticos
+Debajo van seis botones:
 
-El sistema envía recordatorios cuando un contenido lleva tiempo pendiente:
-- **24 horas:** Primer recordatorio
-- **48 horas:** El contenido pasa a estado "bloqueado" y se notifica al equipo
+| Fila | Botones |
+|---|---|
+| 1 | ✅ Aprobar · ✏️ Editar |
+| 2 | 🔄 Regenerar · ❌ Descartar |
+| 3 | 💬 Objetar · ✔️ Resolver objeción |
+
+**Solo pueden pulsarlos las personas autorizadas** (`TELEGRAM_ALLOWED_USER_IDS`). Si otra persona los toca, no pasa nada y queda registrado.
+
+## 3. Qué hace cada botón
+
+| Botón | Qué hace | Respuesta del bot |
+|---|---|---|
+| ✅ **Aprobar** | La pieza pasa a `approved`. Se bloquea si hay una objeción abierta | «✅ Contenido aprobado.» o «🚫 No se puede aprobar: hay una objeción abierta…» |
+| ✏️ **Editar** | Pide el nuevo caption de Instagram | «✏️ Escribe el nuevo caption para Instagram respondiendo a este mensaje.» |
+| 🔄 **Regenerar** | Pide a la IA una versión nueva y reenvía la propuesta | La nueva propuesta, con botones nuevos |
+| 💬 **Objetar** | Abre una objeción y pide su texto | «💬 Escribe tu objeción respondiendo a este mensaje.» |
+| ✔️ **Resolver objeción** | Cierra la objeción abierta | «✔️ Objeción resuelta por … Ya se puede aprobar.» |
+| ❌ **Descartar** | La pieza pasa a `discarded`, también si ya estaba aprobada | «❌ Contenido descartado.» |
+
+### Cómo editar
+
+1. Toca **✏️ Editar**.
+2. El bot manda un mensaje con respuesta forzada: **responde a ese mensaje** (no escribas suelto en el grupo) con el caption completo nuevo. No existe `/saltar`: si no quieres cambiar nada, simplemente no pulses Editar.
+3. El bot guarda el texto, responde «✅ Caption de Instagram actualizado.» y **reenvía la propuesta** con el caption nuevo.
+
+Al copiar un caption de Telegram se pierde la negrita; no te preocupes por **Le Tiende**: el bot lo deja siempre en negrita al guardar.
+
+### Cómo objetar y resolver
+
+1. Toca **💬 Objetar**. Desde ese momento la pieza queda bloqueada para aprobar, aunque todavía no hayas escrito nada.
+2. **Responde al mensaje del bot** con tu objeción. El bot confirma «💬 Objeción registrada de …» y la guarda con tu nombre.
+3. Corrijan la pieza (con **✏️ Editar** o **🔄 Regenerar**) o lleguen a un acuerdo.
+4. Cualquier persona autorizada toca **✔️ Resolver objeción**.
+5. Ahora sí se puede **✅ Aprobar**.
+
+> Editar o regenerar **no** cierran la objeción: hay que pulsar Resolver aparte. Una objeción abierta bloquea a todos, también a quien la escribió.
+
+### Botones viejos o repetidos
+
+Los botones nunca hacen daño: si la pieza ya cambió de estado, el bot responde «Este contenido ya está en estado «…»: no hice cambios» y registra la pulsación como ignorada. Pasa igual con un doble toque simultáneo. Si la pieza ya no existe (por ejemplo, era de prueba), el bot quita los botones y avisa.
+
+## 4. Recordatorios y piezas detenidas
+
+El plazo cuenta desde el último envío de la propuesta (editar, regenerar o reabrir lo reinician).
+
+| Tiempo sin decisión | Qué hace el bot |
+|---|---|
+| **24 h** | Manda «⏰ Recordatorio: esta pieza lleva N h esperando revisión» con un extracto del texto. Una sola vez por propuesta |
+| **48 h** | La pieza pasa a `stalled` y el bot manda «⏸️ Pieza detenida…» con dos botones: **🔓 Reabrir** y **❌ Descartar** |
+
+**🔓 Reabrir** devuelve la pieza a revisión y reenvía la propuesta con sus botones.
+
+## 5. Quién hizo qué
+
+Cada pulsación y cada respuesta, aplicada o ignorada, queda en la tabla `review_actions` con la persona, la hora, el resultado y el detalle (el texto de la edición o de la objeción). De ahí salen los indicadores de calidad: % aprobado sin edición, y ediciones, regeneraciones y objeciones por pieza.
