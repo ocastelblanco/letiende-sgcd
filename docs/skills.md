@@ -4,7 +4,9 @@ El repositorio es público, así que solo versiona las skills de autoría propia
 Las de terceros se instalan localmente desde su fuente y quedan fuera de git (`.gitignore`),
 lo que evita redistribuirlas sin licencia y las mantiene actualizadas.
 
-## Propias (versionadas, licencia MIT)
+## Propias (versionadas, licencia Apache 2.0)
+
+Vienen de https://github.com/ocastelblanco/ia-orchestration-skills, que usa la misma licencia que este repositorio (ver `LICENSE`).
 
 | Skill | Ruta |
 |---|---|

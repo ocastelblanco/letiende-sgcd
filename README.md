@@ -230,7 +230,7 @@ AI agents working in this repository must also read [`CLAUDE.md`](CLAUDE.md) and
 
 ## License
 
-No license has been chosen yet, so by default all rights are reserved by the authors. The skills in `.claude/skills/ai-effort-tracking/` and `.claude/skills/project-docs-bootstrap/` are MIT-licensed (see [`docs/skills.md`](docs/skills.md)). Please open an issue before reusing the code.
+Licensed under the [Apache License 2.0](LICENSE). The project's own skills (`.claude/skills/ai-effort-tracking/` and `.claude/skills/project-docs-bootstrap/`, from [ia-orchestration-skills](https://github.com/ocastelblanco/ia-orchestration-skills)) are also Apache 2.0; third-party skills are not redistributed (see [`docs/skills.md`](docs/skills.md)).
 
 ## Support
 

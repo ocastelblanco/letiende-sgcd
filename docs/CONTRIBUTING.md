@@ -74,4 +74,4 @@ Este proyecto registra el esfuerzo y el costo del trabajo asistido por IA en `me
 
 ## Documentación
 
-Los documentos viven en `docs/`; en la raíz solo van `README.md`, `README.es.md` y `CLAUDE.md` (que las herramientas de IA esperan ahí). Si tu cambio altera el comportamiento del sistema, actualiza `MEMORY.md` y, si corresponde, [`review-flow.md`](review-flow.md), [`architecture.md`](architecture.md) o [`operations.md`](operations.md).
+Los documentos viven en `docs/`; en la raíz solo van `README.md`, `README.es.md`, `LICENSE` y `CLAUDE.md` (que las herramientas de IA esperan ahí). Al contribuir aceptas que tu aporte se licencia bajo Apache 2.0, como el resto del repositorio. Si tu cambio altera el comportamiento del sistema, actualiza `MEMORY.md` y, si corresponde, [`review-flow.md`](review-flow.md), [`architecture.md`](architecture.md) o [`operations.md`](operations.md).
