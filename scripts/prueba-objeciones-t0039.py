@@ -54,10 +54,12 @@ def boton(uid, data):
     global n; n += 1
     return post({'update_id': n, 'callback_query': {'id': f'prueba{n}', 'from': {'id': uid, 'first_name': f'U{uid % 1000}'}, 'data': data, 'message': {'message_id': n, 'chat': {'id': ADMIN}}}})
 
-def respuesta(uid, item, texto, prompt):
+def respuesta(uid, item, texto, prompt, entities=None):
     global n; n += 1
-    return post({'update_id': n, 'message': {'message_id': n, 'chat': {'id': ADMIN}, 'from': {'id': uid, 'first_name': f'U{uid % 1000}'}, 'text': texto,
-                                             'reply_to_message': {'from': {'is_bot': True}, 'text': f'{prompt}\n\nContenido: {item}'}}})
+    msg = {'message_id': n, 'chat': {'id': ADMIN}, 'from': {'id': uid, 'first_name': f'U{uid % 1000}'}, 'text': texto,
+           'reply_to_message': {'from': {'is_bot': True}, 'text': f'{prompt}\n\nContenido: {item}'}}
+    if entities: msg['entities'] = entities
+    return post({'update_id': n, 'message': msg})
 
 def estado(item): return sb('GET', f'content_items?select=status&id=eq.{item}')[0]['status']
 def acciones(item): return [(f['action'], f['outcome'], f['actor_telegram_id']) for f in sb('GET', f'review_actions?select=action,outcome,actor_telegram_id&content_item_id=eq.{item}&order=id')]
@@ -88,6 +90,12 @@ try:
     chequea('el motivo es «objeción abierta»', d == 'objeción abierta', str(d))
     chequea('una edición con «Le Tiende» sin negrita queda en negrita', respuesta(U1, item, 'Ya está en Le Tiende.', '✏️ Escribe el nuevo caption') == 200 and (w() or True)
             and sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'] == 'Ya está en **Le Tiende**.')
+    texto = 'Ya está en negrita y cursiva 😀 aquí.'
+    chequea('una edición con negrita y cursiva de Telegram conserva el formato',
+            respuesta(U1, item, texto, '✏️ Escribe el nuevo caption', [{'type': 'bold', 'offset': texto.index('negrita'), 'length': 7},
+                                                                        {'type': 'italic', 'offset': texto.index('cursiva'), 'length': 7}]) == 200 and (w() or True)
+            and sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'] == 'Ya está en **negrita** y __cursiva__ 😀 aquí.',
+            sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'])
     chequea('U2 resuelve la objeción', boton(U2, f'resolve_{item}') == 200 and (w() or True) and acciones(item)[-1] == ('resolve', 'applied', U2), str(acciones(item)[-1]))
     chequea('segunda objeción de U2 y nuevo bloqueo', respuesta(U2, item, 'Falta el nombre de la autora', '💬 Escribe tu objeción') == 200 and (w() or True)
             and boton(U1, f'approve_{item}') == 200 and (w() or True) and estado(item) == 'ready_for_review', estado(item))
