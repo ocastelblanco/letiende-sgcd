@@ -1,16 +1,16 @@
 {
   "_nota": "IDs de workflows nuevos por archivo. dev: instancia local (los JSON versionados llevan estos IDs en los Execute Workflow). prod: los asigna scripts/deploy-workflows.sh --apply al crear cada workflow; null = aún no desplegado. Sin secretos.",
   "dev": {
-    "10-extraer-visual": "Mk5c87FiPDMnyDR9",
-    "11-redactar-captions": "XZzEGJbQgrAix36s",
-    "12-validar-captions": "KdnMvPmOQgb1BvwI",
-    "20-procesar-pieza": "kWf4GBbaNpNaulxY",
-    "21-reintentar-pendientes": "KHYUhN8CMaQphP0m",
-    "30-recibir-pieza": "w43dxTBNdG9GuMwC",
-    "31-atender-revision": "a4E49h9QgxECIKIF",
-    "00-router-telegram": "6KY9aUSeJ8DenFWv",
-    "32-enviar-revision": "rtmkUR63XxK5RpEE",
-    "22-revisar-plazos": "SKhsWGPoGbc7qH13"
+    "10-extraer-visual": "FNm6Ngs7iCNOjiyO",
+    "11-redactar-captions": "jLuADd0mCBCZL4OJ",
+    "12-validar-captions": "dVgYXARCg4sqVcsz",
+    "20-procesar-pieza": "8XyHv572q6OwIyr1",
+    "21-reintentar-pendientes": "352U5X05XvEsj6W7",
+    "30-recibir-pieza": "xDtDak794BkJ1PtO",
+    "31-atender-revision": "LKJSkdhyhTGJNJyG",
+    "00-router-telegram": "niuSWKzqz1b8vl6b",
+    "32-enviar-revision": "gqvjSbqHdigPIFN5",
+    "22-revisar-plazos": "2ANzBvqB1R9xflc1"
   },
   "prod": {
     "10-extraer-visual": "F26dBcbB29IkWrcZ",

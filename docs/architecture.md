@@ -39,6 +39,7 @@ Los workflows `01`, `03` y `04` son heredados, están **inactivos** y figuran en
 | Tabla / vista | Para qué |
 |---|---|
 | `content_items` | La pieza y su estado (`ingested`, `processing`, `ready_for_review`, `approved`, `stalled`, `discarded`, `publishing`, `ready_to_publish`, `published`, `error`) |
+| `content_items.review_message_ids` | `message_id` de la propuesta vigente: WF32 los usa para quitar los botones de la anterior al enviar otra |
 | `review_actions` | Quién hizo qué, cuándo, con qué resultado (`applied`/`ignored`) y el detalle (texto de la edición u objeción) |
 | `pipeline_steps` | Cada paso del flujo con inicio, fin, estado (`started`, `succeeded`, `failed`, `skipped`, `waiting_quota`), modelo, tokens, intento y `n8n_execution_id` |
 | `error_log` | Errores de todos los workflows, con el token del bot enmascarado |

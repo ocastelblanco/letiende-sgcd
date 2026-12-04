@@ -23,7 +23,7 @@ docker compose -f infrastructure/docker-compose.dev.yml up -d     # n8n en http:
 docker compose -f infrastructure/docker-compose.dev.yml down       # detenerla
 ```
 
-Requiere Docker Desktop en marcha. Los workflows se construyen con el servidor MCP `n8n-mcp` apuntando a desarrollo (`N8N_MCP_TARGET=dev`, ver `scripts/n8n-mcp.sh`) y se guardan como JSON en `n8n-workflows/`. Los JSON no llevan campos de solo lectura (`active`, `tags`, `staticData`, `meta`, `pinData`).
+Requiere Docker Desktop en marcha. Si la instancia queda vacía (por ejemplo, tras *Clean Data*), `python3 scripts/bootstrap-dev.py` la reconstruye: crea el owner, una API key nueva en `credentials.env`, importa los workflows con IDs nuevos (y los reescribe en `n8n-workflows/`) y deja inactivos los crons 21 y 22, porque dev comparte datos con producción. Los workflows se construyen con el servidor MCP `n8n-mcp` apuntando a desarrollo (`N8N_MCP_TARGET=dev`, ver `scripts/n8n-mcp.sh`) y se guardan como JSON en `n8n-workflows/`. Los JSON no llevan campos de solo lectura (`active`, `tags`, `staticData`, `meta`, `pinData`).
 
 ## 3. Respaldo
 
@@ -91,6 +91,7 @@ Consume cuota de Gemini: se corre fuera del horario de operación. Las opciones 
 | El bot avisa «⚠️ NN - …: mensaje. Ejecución: 12345» | Esa ejecución en n8n (editor → Ejecuciones) y la fila de `error_log` |
 | Una pieza no avanza | `select step, status, attempt, error_type from pipeline_steps where content_item_id = '<id>' order by started_at;` |
 | «Esta propuesta era de prueba o ya no existe» | La pieza se borró; el bot quita los botones al pulsar uno |
+| `gemini_blocked` (HTTP 400 «copyright/recitation») | Gemini bloquea portadas con reseñas o textos largos. WF10 ya reintenta con un prompt estricto y luego con el modelo alterno; si falla igual, la pieza queda en `error` y quien la envió recibe el aviso |
 | 429 de Gemini | Normal al agotar la cuota diaria: el paso queda en `waiting_quota` y WF21 reintenta tras el reinicio (02:00–03:00 en Bogotá) |
 | `unauthorized_user` en `error_log` | Alguien fuera de `TELEGRAM_ALLOWED_USER_IDS` pulsó un botón; revisa si hay que autorizarlo |
 | Webhook de Telegram con otra URL | Solo el router debe tenerlo; los workflows 01 y 03 deben estar inactivos |

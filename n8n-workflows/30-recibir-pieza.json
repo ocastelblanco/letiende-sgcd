@@ -196,7 +196,7 @@
         "workflowId": {
           "__rl": true,
           "mode": "id",
-          "value": "kWf4GBbaNpNaulxY"
+          "value": "8XyHv572q6OwIyr1"
         },
         "mode": "each",
         "workflowInputs": {
@@ -254,7 +254,7 @@
         200
       ],
       "parameters": {
-        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\n// Cuenta al remitente cómo terminó WF20. Los fallos de Gemini que se reintentan solos no se presentan como error\nconst r = $input.first().json;\nconst e = $('Crear item y paso').first().json;\nconst ok = r.ok === true && r.status === 'ready_for_review';\nconst text = ok ? '✅ Tu pieza quedó lista para revisión.' : '⚠️ No terminé de procesar tu pieza. El administrador ya tiene el aviso y se reintenta si fue un problema temporal.';\ntry { await tg('sendMessage', { chat_id: e.chat_id, text }); } catch (err) { /* no bloquea */ }\nreturn [{ json: { ok: r.ok === true, content_item_id: e.content_item_id, status: r.status ?? null, error_type: r.error_type ?? null } }];\n"
+        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\n// Cuenta al remitente cómo terminó WF20. Los fallos de Gemini que se reintentan solos no se presentan como error\nconst r = $input.first().json;\nconst e = $('Crear item y paso').first().json;\nconst ok = r.ok === true && r.status === 'ready_for_review';\nconst text = ok ? '✅ Tu pieza quedó lista para revisión.'\n  : r.error_type === 'gemini_blocked' ? '⚠️ La IA no pudo leer esta imagen: bloqueó el análisis por derechos de autor (pasa con portadas con muchas reseñas o textos largos). Prueba con otra foto de la pieza, o escribe en el pie de foto el título, el autor y los datos que necesites.'\n  : '⚠️ No terminé de procesar tu pieza. El administrador ya tiene el aviso y se reintenta si fue un problema temporal.';\ntry { await tg('sendMessage', { chat_id: e.chat_id, text }); } catch (err) { /* no bloquea */ }\nreturn [{ json: { ok: r.ok === true, content_item_id: e.content_item_id, status: r.status ?? null, error_type: r.error_type ?? null } }];\n"
       }
     },
     {
