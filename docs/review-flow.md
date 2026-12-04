@@ -19,7 +19,7 @@ Solo los usuarios de `TELEGRAM_ALLOWED_USER_IDS`. Las acciones de cualquier otra
 | Botón | Estados desde los que funciona | Qué hace |
 |---|---|---|
 | ✅ **Aprobar** | `ready_for_review` | Pasa a `approved`. **Se bloquea si hay una objeción abierta.** |
-| ✏️ **Editar** | `ready_for_review` | El bot pide el nuevo caption con un mensaje de respuesta forzada. Tu respuesta reemplaza `caption_instagram`, y «Le Tiende» queda siempre en negrita (`**Le Tiende**`). Después reenvía la propuesta. |
+| ✏️ **Editar** | `ready_for_review` | El bot pide el nuevo caption con un mensaje de respuesta forzada. Tu respuesta reemplaza `caption_instagram`: se conservan la **negrita** y la *cursiva* que le des en Telegram (se guardan como `**…**` y `__…__`) y «Le Tiende» queda siempre en negrita. Después reenvía la propuesta. |
 | 🔄 **Regenerar** | `ready_for_review`, `error` | Vuelve a generar el texto con IA. |
 | 💬 **Objetar** | `ready_for_review` | El bot pide el texto de la objeción. La objeción queda abierta **desde que se pulsa el botón**, no desde que se escribe el texto. |
 | ✔️ **Resolver objeción** | `ready_for_review` | Cierra la objeción abierta. Si no hay ninguna, responde que no hay objeciones abiertas. |
@@ -31,6 +31,7 @@ Solo los usuarios de `TELEGRAM_ALLOWED_USER_IDS`. Las acciones de cualquier otra
 - **Editar no cierra una objeción.** Después de editar hay que pulsar **Resolver objeción** y luego **Aprobar**.
 - **Una objeción abierta bloquea a todos**, también a quien objetó. El mensaje de bloqueo cita quién objetó y qué dijo («aún sin texto» si la persona pulsó Objetar y todavía no escribió).
 - **Hay una sola objeción abierta a la vez:** vale la última acción aplicada entre Objetar, la respuesta de objeción y Resolver. Se puede objetar de nuevo después de resolver.
+- **Solo la propuesta vigente tiene botones.** Al regenerar, editar o reabrir llega una propuesta nueva y el bot quita los botones de la anterior (`content_items.review_message_ids`). Antes quedaban vivos y aprobar la vieja aprobaba el texto nuevo.
 - **Los botones viejos no hacen daño.** Si la pieza ya cambió de estado, el bot responde «Este contenido ya está en estado …: no hice cambios» y registra la acción como `ignored`. Lo mismo ocurre con un doble toque simultáneo («Otra acción ya cambió este contenido al mismo tiempo»).
 - **Propuestas de piezas que ya no existen** (pruebas borradas): al pulsar cualquier botón, el bot los quita y avisa «Esta propuesta era de prueba o ya no existe».
 - Para responder a Editar u Objetar hay que **responder al mensaje del bot** (no escribir suelto en el grupo): el sistema asocia la respuesta con la pieza por la línea `Contenido: <id>` de ese mensaje.
