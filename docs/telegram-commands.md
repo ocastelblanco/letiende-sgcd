@@ -31,6 +31,7 @@ Los datos que escribas ahí (fechas, horas, nombres) son los que la IA debe resp
 | ✅ Recibí tu imagen. La estoy procesando… | El archivo llegó y se creó la pieza |
 | ✅ Tu pieza quedó lista para revisión. | Pasó la generación y la validación; la propuesta se publica en el grupo |
 | ⚠️ No terminé de procesar tu pieza… | Hubo un fallo; el administrador ya recibió el aviso y se reintenta solo si fue temporal |
+| ⚠️ La IA no pudo leer esta imagen: bloqueó el análisis por derechos de autor… | Pasa con portadas con muchas reseñas o textos largos. Prueba con otra foto o escribe en el pie de foto el título, el autor y los datos que necesites |
 | ❌ Formato no soportado… / El archivo supera 20 MB… | Revisa el formato o el peso y vuelve a enviarlo |
 | ⚠️ No pude recibir tu archivo. Ya avisé al administrador. | Fallo al recibirlo; envíalo de nuevo si no avanza |
 
@@ -42,7 +43,9 @@ Cuando la pieza está lista, el bot publica en el grupo la imagen con el caption
 
 Hoy solo se genera el caption de **Instagram**. Los de YouTube y TikTok están suspendidos y vuelven con el video.
 
-Debajo van seis botones:
+Debajo van seis botones. **Solo la propuesta más reciente de cada pieza conserva los botones:** al regenerar, editar o reabrir llega una propuesta nueva y el bot quita los botones de la anterior.
+
+Los botones son:
 
 | Fila | Botones |
 |---|---|
@@ -69,7 +72,7 @@ Debajo van seis botones:
 2. El bot manda un mensaje con respuesta forzada: **responde a ese mensaje** (no escribas suelto en el grupo) con el caption completo nuevo. No existe `/saltar`: si no quieres cambiar nada, simplemente no pulses Editar.
 3. El bot guarda el texto, responde «✅ Caption de Instagram actualizado.» y **reenvía la propuesta** con el caption nuevo.
 
-Al copiar un caption de Telegram se pierde la negrita; no te preocupes por **Le Tiende**: el bot lo deja siempre en negrita al guardar.
+Puedes darle **negrita** y *cursiva* al texto en Telegram: el bot las conserva en el caption guardado y en la propuesta (otros formatos, como subrayado o tachado, se ignoran). Instagram no muestra negrita ni cursiva reales; cómo se publican se decidirá en la Fase 5. «Le Tiende» queda siempre en negrita al guardar.
 
 ### Cómo objetar y resolver
 
