@@ -46,7 +46,7 @@ Política **propuesta** (a confirmar por el equipo) para corregir una dependenci
 
 - La imagen de n8n y las de Postgres y Caddy llevan versión fija en `infrastructure/docker-compose.yml`. Actualizarlas es una tarea explícita, nunca `latest`.
 - El escaneo de secretos corre en cada PR (`.github/workflows/secret-scan.yml`).
-- La Lambda de video (`lambda/video-processor/`) todavía no se despliega. Antes de la Fase 6 necesita un `package-lock.json`, un `USER` no root en el Dockerfile y `npm audit`.
+- La Lambda de video (`lambda/video-processor/`) todavía no se despliega. Tiene `package-lock.json` (el Dockerfile usa `npm ci`), declara `USER 1000` y `npm audit` da 0 vulnerabilidades en producción (18 moderadas, solo en `jest`, de desarrollo). Antes de la Fase 6 falta resolver la instalación de FFmpeg y subir el runtime a Node 22 (ver `docs/MEMORY.md`).
 
 ## 3. Verificación OWASP
 
