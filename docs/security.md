@@ -25,7 +25,7 @@ Le Tiende trata estos datos como responsable, bajo la Ley 1581 de 2012. El siste
 
 - Quienes actúan en el sistema son los socios de Le Tiende y, de forma ocasional, colaboradores. Por eso se retiene todo lo de `review_actions` y `content_items.notes` durante **12 meses**, sin anonimizar, y pasado ese plazo se borra.
 - **Supresión a petición:** si una persona pide borrar sus datos, el equipo técnico elimina sus filas de `review_actions` (por `actor_telegram_id`) y vacía `detail` y `notes` de lo que ella escribió. Se responde dentro de los plazos de la Ley 1581 (15 días hábiles para reclamos).
-- **Borrado automático:** `supabase/migration-008-retencion-12-meses.sql` crea `public.purge_personal_data()` y la programa con `pg_cron` cada día a las 03:00 (Bogotá). Borra las filas de `review_actions` con más de 12 meses y vacía `content_items.notes` de las piezas con más de 12 meses; las piezas no se borran (tienen claves foráneas desde `metrics`, `publish_log` y `error_log`). Hasta que se aplique en producción, el plazo es solo una política.
+- **Borrado automático:** `supabase/migration-008-retencion-12-meses.sql` crea `public.purge_personal_data()` y la programa con `pg_cron` cada día a las 03:00 (Bogotá). Borra las filas de `review_actions` con más de 12 meses y vacía `content_items.notes` de las piezas con más de 12 meses; las piezas no se borran (tienen claves foráneas desde `metrics`, `publish_log` y `error_log`). **Aplicada en producción el 2026-12-07** (`apply_migration`, `retencion_12_meses`); la primera corrida es el 2026-12-08 a las 03:00 y no debería borrar nada (la acción más vieja tiene menos de 12 meses).
 
 **Gemini: se mantiene el nivel gratuito (decidido 2026-12-07)**
 
