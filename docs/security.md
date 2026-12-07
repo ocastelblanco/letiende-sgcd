@@ -59,8 +59,10 @@ Usa la skill [`owasp-security-verification`](skills.md). Los resultados completo
 | Estado | Fallas |
 |---|---|
 | Resuelto | Webhook heredado sin autenticación (WF02 retirado), notas del usuario sin delimitar en el prompt, falta de HSTS en Caddy, política de dependencias y de datos personales (retención de 12 meses con borrado automático), acciones del CI sin fijar por SHA, lockfile y `USER` de la Lambda de video, y bot token en los datos de ejecución de n8n (BASE-25) |
-| Abierto | BASE-25 está corregido en el repositorio y probado en dev; falta desplegarlo a producción y repetir `verify`. Para la Fase 6: workflow de CI con `npm test` y `npm audit` de la Lambda cuando se implemente |
+| Abierto | Nada en la última corrida. Para la Fase 6: workflow de CI con `npm test` y `npm audit` de la Lambda cuando se implemente |
 
 Las excepciones de N8N-01 (webhook del router y workflows retirados) están en `.owasp/profile.json` con justificación y vencimiento. Las referencias de `CLAUDE.md`, `README` y `CONTRIBUTING` usan Top 10:2025 y LLM Top 10:2026.
+
+**Corrida del 2026-12-07 tras cerrar BASE-25** (skill 2.0.0): 0 fallas, 60 cumplen, 0 sin verificar, 3 no aplican. Las ejecuciones de producción anteriores al despliegue conservan el token del bot hasta caducar (14 días); las posteriores no lo contienen.
 
 **Siguiente verificación:** con la versión 2.0 de la skill y antes de la Fase 5 (publicación en Instagram: tokens, medios y publicación real).
