@@ -194,7 +194,7 @@ All of them except `prueba-router-t0030.py` target the dev router (`http://127.0
 
 ## Security
 
-The design follows the OWASP Top 10 (2021); the rules live in [`CLAUDE.md`](CLAUDE.md) and the data and dependency policy in [`docs/security.md`](docs/security.md). The ones that matter most day to day:
+The design follows the OWASP Top 10:2025 and the Top 10 for LLM Applications 2026; the rules live in [`CLAUDE.md`](CLAUDE.md) and the data and dependency policy in [`docs/security.md`](docs/security.md). The ones that matter most day to day:
 
 * Never commit `credentials.env`, `*.pem` or `*.key`; never write a secret into a command (use `$VARIABLE`).
 * The Telegram webhook validates `x-telegram-bot-api-secret-token` on every request.

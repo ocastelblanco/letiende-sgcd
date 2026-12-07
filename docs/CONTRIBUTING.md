@@ -58,12 +58,12 @@ gh pr create --base main
 
 ## Seguridad (resumen)
 
-Sigue el OWASP Top 10 (2021); las reglas completas están en [`CLAUDE.md`](../CLAUDE.md). Las más frecuentes en un cambio:
+Sigue el OWASP Top 10:2025 y el Top 10 for LLM Applications 2026; las reglas completas están en [`CLAUDE.md`](../CLAUDE.md). Las más frecuentes en un cambio:
 
-- **A01:** el webhook valida el `secret_token` en cada petición, y las acciones solo las hacen usuarios autorizados.
-- **A03:** el texto de las personas nunca se concatena en prompts ni en JSON a mano; se delimita (`"""…"""`) y se serializa con `JSON.stringify`.
-- **A07:** un `401` de una API de redes sociales se registra y se alerta, nunca se silencia.
-- **A10:** solo se descarga desde hosts de una lista permitida.
+- **A01:2025:** el webhook valida el `secret_token` en cada petición, y las acciones solo las hacen usuarios autorizados.
+- **A05:2025 y LLM01:2026:** el texto de las personas nunca se concatena en prompts ni en JSON a mano; se delimita (`<notas_del_usuario>…</notas_del_usuario>`, como datos y no como instrucciones) y se serializa con `JSON.stringify`.
+- **A07:2025:** un `401` de una API de redes sociales se registra y se alerta, nunca se silencia.
+- **A01:2025 (SSRF):** solo se descarga desde hosts de una lista permitida.
 - A Gemini nunca se le pasa una imagen como URL dentro del texto del prompt: va como datos (`inline_data`).
 
 Para reportar una vulnerabilidad, escribe en privado a las personas mantenedoras en lugar de abrir un issue público.
