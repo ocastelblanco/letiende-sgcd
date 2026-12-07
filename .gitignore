@@ -41,3 +41,12 @@ backups/
 golden-set/pieces/
 golden-set/images/
 golden-set/results/
+
+# Verificación OWASP: el perfil se versiona; los resultados describen debilidades y no deben ir a un repositorio público
+.owasp/results.json
+.owasp/history/
+.owasp/live.json
+.owasp/report.*
+
+# Caché de Python
+__pycache__/

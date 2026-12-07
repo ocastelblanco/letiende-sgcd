@@ -1,6 +1,9 @@
 # Reverse proxy con HTTPS automático (Let's Encrypt): Caddy emite y renueva el certificado solo.
 # Requiere los puertos 80 y 443 abiertos hacia internet (desafío ACME) y el DNS apuntando a esta VM.
 n8n.letiende.co {
+	# HSTS: el navegador solo vuelve por HTTPS durante un año (OWASP CTR-07)
+	header Strict-Transport-Security "max-age=31536000"
+
 	# Subida de videos desde Telegram (límite que tenía nginx)
 	request_body {
 		max_size 200MB

@@ -19,7 +19,7 @@
 
 Ahora una persona del equipo envía una foto a un bot de Telegram. El sistema mira la imagen, redacta un caption en español colombiano, lo valida y publica una propuesta con botones en el grupo de Telegram del equipo. Nada sale sin una decisión humana.
 
-[Documentación](docs/) · [Arquitectura](docs/architecture.md) · [Flujo de revisión](docs/review-flow.md) · [Operación](docs/operations.md) · [Cómo contribuir](docs/CONTRIBUTING.md) · [Issues](https://github.com/ocastelblanco/letiende-sgcd/issues)
+[Documentación](docs/) · [Arquitectura](docs/architecture.md) · [Flujo de revisión](docs/review-flow.md) · [Operación](docs/operations.md) · [Seguridad](docs/security.md) · [Cómo contribuir](docs/CONTRIBUTING.md) · [Issues](https://github.com/ocastelblanco/letiende-sgcd/issues)
 
 > **Nota de idioma:** el sistema, sus prompts y la documentación de `docs/` están en español, porque el equipo y el público son colombianos. Este README existe en los dos idiomas.
 
@@ -194,7 +194,7 @@ Todas, salvo `prueba-router-t0030.py`, apuntan por defecto al router de desarrol
 
 ## Seguridad
 
-El diseño sigue el OWASP Top 10 (2021); las reglas están en [`CLAUDE.md`](CLAUDE.md). Las que más pesan en el día a día:
+El diseño sigue el OWASP Top 10 (2021); las reglas están en [`CLAUDE.md`](CLAUDE.md) y la política de datos y dependencias en [`docs/security.md`](docs/security.md). Las que más pesan en el día a día:
 
 * Nunca versionar `credentials.env`, `*.pem` ni `*.key`; nunca escribir un secreto en un comando (usa `$VARIABLE`).
 * El webhook de Telegram valida `x-telegram-bot-api-secret-token` en cada petición.
