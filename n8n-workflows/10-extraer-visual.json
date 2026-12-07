@@ -36,7 +36,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// Valida la entrada del subworkflow. La URL solo puede apuntar a hosts conocidos (OWASP A10: SSRF)\nconst input = $input.first().json;\nconst contentItemId = String(input.content_item_id ?? '').trim().toLowerCase();\nconst imageUrl = String(input.image_url ?? '').trim();\n\nif (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(contentItemId)) {\n  throw new Error('validation: content_item_id no es un UUID');\n}\n\n// El sandbox de n8n 2.x no expone URL: se analiza con una expresión estricta (sin usuario, puerto ni espacios)\nconst match = imageUrl.match(/^https:\\/\\/([a-z0-9.-]+)(\\/[^\\s\\\\#]*)$/i);\nif (!match) throw new Error('validation: image_url debe ser https://host/ruta, sin credenciales ni puerto');\nconst hostname = match[1].toLowerCase();\nconst pathname = match[2].split('?')[0];\nif (pathname.includes('..')) throw new Error('validation: image_url no admite segmentos ..');\n\n// Producción: Cloudinary (cuenta letiende) y archivos de Telegram. Dev agrega hosts con SGCD_EXTRA_IMAGE_HOSTS\nconst extraHosts = String($env.SGCD_EXTRA_IMAGE_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);\nconst allowedHosts = ['res.cloudinary.com', 'api.telegram.org', ...extraHosts];\nif (!allowedHosts.includes(hostname)) throw new Error(`validation: host no permitido (${hostname})`);\nif (hostname === 'res.cloudinary.com' && !pathname.startsWith('/letiende/')) {\n  throw new Error('validation: la URL de Cloudinary no es de la cuenta letiende');\n}\nif (hostname === 'api.telegram.org' && !pathname.startsWith('/file/bot')) {\n  throw new Error('validation: la URL de Telegram no es de descarga de archivos');\n}\n\nreturn [{ json: { content_item_id: contentItemId, image_url: imageUrl, started_at: new Date().toISOString() } }];\n"
+        "jsCode": "// Valida la entrada del subworkflow. La URL solo puede apuntar a hosts conocidos (OWASP A01:2025, SSRF)\nconst input = $input.first().json;\nconst contentItemId = String(input.content_item_id ?? '').trim().toLowerCase();\nconst imageUrl = String(input.image_url ?? '').trim();\n\nif (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(contentItemId)) {\n  throw new Error('validation: content_item_id no es un UUID');\n}\n\n// Archivos de Telegram: llegan como referencia telegram:<file_id>, sin el token del bot. La URL de descarga se arma en «Descargar imagen»\nif (/^telegram:[A-Za-z0-9_-]{8,256}$/.test(imageUrl)) {\n  return [{ json: { content_item_id: contentItemId, image_url: imageUrl, started_at: new Date().toISOString() } }];\n}\n\n// El sandbox de n8n 2.x no expone URL: se analiza con una expresión estricta (sin usuario, puerto ni espacios)\nconst match = imageUrl.match(/^https:\\/\\/([a-z0-9.-]+)(\\/[^\\s\\\\#]*)$/i);\nif (!match) throw new Error('validation: image_url debe ser https://host/ruta, sin credenciales ni puerto');\nconst hostname = match[1].toLowerCase();\nconst pathname = match[2].split('?')[0];\nif (pathname.includes('..')) throw new Error('validation: image_url no admite segmentos ..');\n\n// Producción: Cloudinary (cuenta letiende) y archivos de Telegram. Dev agrega hosts con SGCD_EXTRA_IMAGE_HOSTS\nconst extraHosts = String($env.SGCD_EXTRA_IMAGE_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);\nconst allowedHosts = ['res.cloudinary.com', 'api.telegram.org', ...extraHosts];\nif (!allowedHosts.includes(hostname)) throw new Error(`validation: host no permitido (${hostname})`);\nif (hostname === 'res.cloudinary.com' && !pathname.startsWith('/letiende/')) {\n  throw new Error('validation: la URL de Cloudinary no es de la cuenta letiende');\n}\nif (hostname === 'api.telegram.org' && !pathname.startsWith('/file/bot')) {\n  throw new Error('validation: la URL de Telegram no es de descarga de archivos');\n}\n\nreturn [{ json: { content_item_id: contentItemId, image_url: imageUrl, started_at: new Date().toISOString() } }];\n"
       },
       "onError": "continueErrorOutput"
     },
@@ -57,28 +57,14 @@
     {
       "id": "b1f0e0a1-0004-4c1a-9a10-000000000004",
       "name": "Descargar imagen",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         850,
         300
       ],
       "parameters": {
-        "url": "={{ $json.image_url }}",
-        "authentication": "none",
-        "options": {
-          "redirect": {
-            "redirect": {
-              "followRedirects": false
-            }
-          },
-          "response": {
-            "response": {
-              "responseFormat": "file"
-            }
-          },
-          "timeout": 30000
-        }
+        "jsCode": "// Descarga la imagen y la deja como binario. La URL de Telegram lleva el token del bot: se arma aquí dentro y no sale\n// de este nodo (ni en la salida ni en los errores), así que no queda en los datos de ejecución de n8n (BASE-25).\n// Telegram usa siempre el host fijo api.telegram.org; las demás URLs ya pasaron la lista de hosts de «Validar entrada» (SSRF).\nconst { content_item_id, image_url: ref } = $('Registrar inicio').first().json;\nconst fail = (msg) => { throw new Error(msg); };\nconst request = async (options) => {\n  try {\n    return await this.helpers.httpRequest({ method: 'GET', timeout: 30000, ignoreHttpStatusErrors: true, disableFollowRedirect: true, ...options });\n  } catch (e) {\n    return fail(`download: la petición falló (${e.code ?? 'sin código'})`); // sin e.message: puede traer la URL con el token\n  }\n};\n\nlet url = ref;\nif (ref.startsWith('telegram:')) {\n  const fileId = ref.slice('telegram:'.length);\n  if (!/^[A-Za-z0-9_-]{8,256}$/.test(fileId)) fail('download: file_id con formato inválido');\n  const r = await request({ url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/getFile`, qs: { file_id: fileId }, json: true });\n  const filePath = String(r?.result?.file_path ?? '');\n  if (!r?.ok || !/^[A-Za-z0-9_\\/.-]+$/.test(filePath) || filePath.includes('..')) fail(`download: Telegram no devolvió la ruta del archivo (${r?.error_code ?? 'sin código'})`);\n  url = `https://api.telegram.org/file/bot${$env.TELEGRAM_BOT_TOKEN}/${filePath}`;\n}\n\nconst res = await request({ url, encoding: 'arraybuffer', returnFullResponse: true });\nif (res.statusCode !== 200) fail(`download: la descarga respondió ${res.statusCode}`);\nconst binary = await this.helpers.prepareBinaryData(Buffer.from(res.body), 'imagen');\nreturn [{ json: { content_item_id }, binary: { data: binary } }];"
       },
       "retryOnFail": true,
       "maxTries": 3,
