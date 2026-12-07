@@ -637,19 +637,7 @@ const OPERATIONS = {
 
 ### 5.3 Dockerfile de Lambda
 
-```dockerfile
-FROM public.ecr.aws/lambda/nodejs:20
-
-# Instalar FFmpeg
-RUN dnf install -y ffmpeg && dnf clean all
-
-COPY package.json ./
-RUN npm install --omit=dev
-
-COPY index.js ./
-
-CMD ["index.handler"]
-```
+El Dockerfile vigente está en `lambda/video-processor/Dockerfile`: imagen `public.ecr.aws/lambda/nodejs:24`, FFmpeg estático en una etapa aparte (Amazon Linux 2023 no trae el paquete `ffmpeg`) con el SHA-256 fijado, `npm ci --omit=dev` y `USER 1000`.
 
 ---
 

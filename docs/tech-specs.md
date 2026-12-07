@@ -102,7 +102,7 @@ letiende-sgcd/
 │   └── video-processor/
 │       ├── index.js               ← Handler: descarga R2 → FFmpeg (paralelo) → sube R2
 │       ├── package.json           ← @aws-sdk/client-s3, Node 20 ESM
-│       ├── Dockerfile             ← public.ecr.aws/lambda/nodejs:20 + dnf install ffmpeg
+│       ├── Dockerfile             ← public.ecr.aws/lambda/nodejs:24 + FFmpeg estático (SHA-256 fijado)
 │       └── tests/
 │           └── index.test.js      ← Tests unitarios (Jest)
 │
@@ -310,7 +310,7 @@ ingested ──► processing ──► ready_for_review
 | RAM | 512 MB |
 | Timeout | 900 segundos (15 minutos) |
 | Package type | Image (Docker en ECR) |
-| Runtime base | `public.ecr.aws/lambda/nodejs:20` |
+| Runtime base | `public.ecr.aws/lambda/nodejs:24`; FFmpeg 7.0.2 estático de johnvansickle.com, verificado por SHA-256 (amd64 y arm64) |
 | Variables de entorno Lambda | `CF_R2_ENDPOINT`, `CF_R2_ACCESS_KEY_ID`, `CF_R2_SECRET_ACCESS_KEY`, `CF_R2_BUCKET_PROCESSED` |
 
 **Para desplegar:**
