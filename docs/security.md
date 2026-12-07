@@ -19,7 +19,7 @@ Le Tiende trata estos datos como responsable, bajo la Ley 1581 de 2012. El siste
 
 - Solo `TELEGRAM_ALLOWED_USER_IDS` y los chats permitidos pueden actuar. Cualquier otro intento queda en `error_log` y no se atiende.
 - Las tablas de `public` tienen RLS activo. El único acceso es la llave `service_role`, que vive en `credentials.env` y en el `.env` de la VM.
-- Las imágenes no se guardan con el bot token en la URL: la base guarda una referencia (`telegram:<file_id>`).
+- Las imágenes no se guardan con el bot token en la URL: la base guarda una referencia (`telegram:<file_id>`), y esa misma referencia viaja entre workflows. La URL de descarga, que Telegram obliga a armar con el token, se construye solo dentro del nodo «Descargar imagen» de WF10 y no sale de él (ni en la salida ni en los errores), así que no queda en los datos de ejecución de n8n.
 
 **Retención y supresión (decidido 2026-12-07)**
 
@@ -58,8 +58,8 @@ Usa la skill [`owasp-security-verification`](skills.md). Los resultados completo
 
 | Estado | Fallas |
 |---|---|
-| Resuelto | Webhook heredado sin autenticación (WF02 retirado), notas del usuario sin delimitar en el prompt, falta de HSTS en Caddy, política de dependencias y de datos personales sin documentar, acciones del CI sin fijar por SHA (CICD-04) |
-| Abierto | BASE-24: falta el borrado automático a los 12 meses; BASE-25: bot token en la URL de descarga de Telegram dentro de los datos de ejecución de n8n; BASE-04 y CTR-03: lockfile y `USER` de la Lambda de video (latentes hasta la Fase 6); BASE-05 sin verificar hasta tener lockfile |
+| Resuelto | Webhook heredado sin autenticación (WF02 retirado), notas del usuario sin delimitar en el prompt, falta de HSTS en Caddy, política de dependencias y de datos personales (retención de 12 meses con borrado automático), acciones del CI sin fijar por SHA, lockfile y `USER` de la Lambda de video, y bot token en los datos de ejecución de n8n (BASE-25) |
+| Abierto | BASE-25 está corregido en el repositorio y probado en dev; falta desplegarlo a producción y repetir `verify`. Para la Fase 6: workflow de CI con `npm test` y `npm audit` de la Lambda cuando se implemente |
 
 Las excepciones de N8N-01 (webhook del router y workflows retirados) están en `.owasp/profile.json` con justificación y vencimiento. Las referencias de `CLAUDE.md`, `README` y `CONTRIBUTING` usan Top 10:2025 y LLM Top 10:2026.
 
