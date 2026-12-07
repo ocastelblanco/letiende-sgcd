@@ -8,11 +8,11 @@ Le Tiende trata estos datos como responsable, bajo la Ley 1581 de 2012. El siste
 
 | Dato | Dónde | Para qué | Quién accede | Retención |
 |---|---|---|---|---|
-| ID de Telegram y nombre de quien actúa | `review_actions.actor_telegram_id`, `actor_name` | Trazabilidad de quién aprobó, editó, objetó o descartó | Equipo técnico (Supabase, llave `service_role`) | Sin plazo definido (ver abajo) |
-| Texto de ediciones y objeciones | `review_actions.detail` | Auditar los cambios y medir la calidad | Equipo técnico | Sin plazo definido |
-| Nota de la pieza (pie de foto) | `content_items.notes` | Dar contexto a la IA | Equipo técnico | Mientras exista la pieza |
+| ID de Telegram y nombre de quien actúa | `review_actions.actor_telegram_id`, `actor_name` | Trazabilidad de quién aprobó, editó, objetó o descartó | Equipo técnico (Supabase, llave `service_role`) | 12 meses, sin anonimizar (ver «Retención y supresión») |
+| Texto de ediciones y objeciones | `review_actions.detail` | Auditar los cambios y medir la calidad | Equipo técnico | 12 meses |
+| Nota de la pieza (pie de foto) | `content_items.notes` | Dar contexto a la IA | Equipo técnico | 12 meses desde la creación de la pieza |
 | Chat y mensajes de Telegram | Servidores de Telegram; referencias en `content_items` | Canal de trabajo del equipo | Equipo autorizado | Lo define Telegram |
-| Imágenes de las piezas | Telegram, y a la API de Gemini al procesar | Generar el texto | Equipo técnico; Google (API de Gemini, nivel gratuito) | Lo definen Telegram y Google |
+| Imágenes de las piezas | Telegram, y a la API de Gemini al procesar | Generar el texto | Equipo técnico; Google (API de Gemini, nivel gratuito, proyecto «SGCD-Gratis») | Lo definen Telegram y Google |
 | Datos de ejecución de n8n | Base de datos de n8n en la VM | Diagnóstico | Quien tenga acceso al editor de n8n | 14 días (`EXECUTIONS_DATA_MAX_AGE`, máximo 336 h) |
 
 **Reglas actuales**
@@ -21,10 +21,18 @@ Le Tiende trata estos datos como responsable, bajo la Ley 1581 de 2012. El siste
 - Las tablas de `public` tienen RLS activo. El único acceso es la llave `service_role`, que vive en `credentials.env` y en el `.env` de la VM.
 - Las imágenes no se guardan con el bot token en la URL: la base guarda una referencia (`telegram:<file_id>`).
 
-**Por decidir (abierto)**
+**Retención y supresión (decidido 2026-12-07)**
 
-- Plazo de retención de `review_actions` (nombre y texto de las acciones) y procedimiento de supresión si una persona lo pide.
-- Si los términos de uso de datos del nivel gratuito de Gemini son compatibles con enviar imágenes que puedan contener datos personales. No se verificaron; hoy las imágenes son afiches y portadas.
+- Quienes actúan en el sistema son los socios de Le Tiende y, de forma ocasional, colaboradores. Por eso se retiene todo lo de `review_actions` y `content_items.notes` durante **12 meses**, sin anonimizar, y pasado ese plazo se borra.
+- **Supresión a petición:** si una persona pide borrar sus datos, el equipo técnico elimina sus filas de `review_actions` (por `actor_telegram_id`) y vacía `detail` y `notes` de lo que ella escribió. Se responde dentro de los plazos de la Ley 1581 (15 días hábiles para reclamos).
+- **Pendiente de implementar:** el borrado automático a los 12 meses (un job programado en Supabase). Hasta que exista, el plazo es una política y la limpieza se hace a mano al revisar el sistema.
+
+**Gemini: se mantiene el nivel gratuito (decidido 2026-12-07)**
+
+- El flujo usa el proyecto **SGCD-Gratis** (`gen-lang-client-0504667110`, activo). **SGCD-Prepago** (`gen-lang-client-0772425569`) está inactivo y queda como respaldo (ADR-013).
+- En el nivel gratuito Google puede usar el contenido enviado para mejorar sus productos. Se acepta porque las piezas son contenido que se publica.
+- **Regla:** a Gemini no se envían imágenes ni textos con datos personales de terceros (caras de personas identificables, nombres, documentos, teléfonos). Quien suba una pieza que los contenga debe retirarlos antes. Si el trabajo exige enviarlos, hay que pasar a SGCD-Prepago, cuyos términos no permiten ese uso.
+- No se releyeron los términos vigentes de Google; conviene revisarlos al menos una vez al año.
 
 ## 2. Dependencias vulnerables
 
