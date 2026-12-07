@@ -194,7 +194,7 @@ Todas, salvo `prueba-router-t0030.py`, apuntan por defecto al router de desarrol
 
 ## Seguridad
 
-El diseño sigue el OWASP Top 10 (2021); las reglas están en [`CLAUDE.md`](CLAUDE.md) y la política de datos y dependencias en [`docs/security.md`](docs/security.md). Las que más pesan en el día a día:
+El diseño sigue el OWASP Top 10:2025 y el Top 10 for LLM Applications 2026; las reglas están en [`CLAUDE.md`](CLAUDE.md) y la política de datos y dependencias en [`docs/security.md`](docs/security.md). Las que más pesan en el día a día:
 
 * Nunca versionar `credentials.env`, `*.pem` ni `*.key`; nunca escribir un secreto en un comando (usa `$VARIABLE`).
 * El webhook de Telegram valida `x-telegram-bot-api-secret-token` en cada petición.

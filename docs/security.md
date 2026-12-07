@@ -52,11 +52,15 @@ Política **propuesta** (a confirmar por el equipo) para corregir una dependenci
 
 Usa la skill [`owasp-security-verification`](skills.md). Los resultados completos describen debilidades, así que **no se versionan**: `.owasp/results.json`, `history/` y `report.*` están en `.gitignore`. Solo `.owasp/profile.json` va al repositorio.
 
-**Línea base (2026-12-07)** — skill en su versión 1.1.0, ASVS 5.0.0 nivel 2, Top 10:2025 y LLM Top 10:2025: 63 chequeos aplicables, 98 % con evidencia, 9 fallas.
+**Línea base (2026-12-07)** — skill 1.1.0, ASVS 5.0.0 nivel 2, Top 10:2025 y LLM Top 10:2025: 63 chequeos aplicables, 98 % con evidencia, 9 fallas.
+
+**Corrida con la skill 2.0.0 (2026-12-07)** — misma base, LLM Top 10:2026 y AISVS 1.01: 9 → 5 fallas, 54 cumplen, 1 sin verificar (BASE-05), 3 no aplican.
 
 | Estado | Fallas |
 |---|---|
-| Resuelto en este cambio | Webhook heredado sin autenticación (retirado), notas del usuario sin delimitar en el prompt, falta de HSTS en Caddy, política de dependencias y de datos personales sin documentar |
-| Abierto | Bot token en la URL de descarga de Telegram dentro de los datos de ejecución de n8n; lockfile y `USER` de la Lambda de video; acción de CI fijada por etiqueta y no por SHA |
+| Resuelto | Webhook heredado sin autenticación (WF02 retirado), notas del usuario sin delimitar en el prompt, falta de HSTS en Caddy, política de dependencias y de datos personales sin documentar, acciones del CI sin fijar por SHA (CICD-04) |
+| Abierto | BASE-24: falta el borrado automático a los 12 meses; BASE-25: bot token en la URL de descarga de Telegram dentro de los datos de ejecución de n8n; BASE-04 y CTR-03: lockfile y `USER` de la Lambda de video (latentes hasta la Fase 6); BASE-05 sin verificar hasta tener lockfile |
+
+Las excepciones de N8N-01 (webhook del router y workflows retirados) están en `.owasp/profile.json` con justificación y vencimiento. Las referencias de `CLAUDE.md`, `README` y `CONTRIBUTING` usan Top 10:2025 y LLM Top 10:2026.
 
 **Siguiente verificación:** con la versión 2.0 de la skill y antes de la Fase 5 (publicación en Instagram: tokens, medios y publicación real).
