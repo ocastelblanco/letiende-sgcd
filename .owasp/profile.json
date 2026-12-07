@@ -35,7 +35,44 @@
     "serverless-aws"
   ],
   "exclude_paths": [],
-  "accepted": [],
+  "accepted": [
+    {
+      "check": "N8N-01",
+      "paths": [
+        "n8n-workflows/00-router-telegram.json"
+      ],
+      "reason": "Falso positivo: el webhook valida el secret_token de Telegram en el nodo Code «Validar origen» (línea 31) y responde 403 si no coincide, y «Clasificar y autorizar» filtra chats y usuarios (línea 112).",
+      "expires": "2027-06-07",
+      "at": "2026-12-07"
+    },
+    {
+      "check": "N8N-01",
+      "paths": [
+        "n8n-workflows/02-generacion.json"
+      ],
+      "reason": "Workflow retirado: inactivo en producción desde 2026-12-07 (02) o antes (03, 04) y listado en RETIRADOS de deploy-workflows.sh. El JSON se conserva como historial.",
+      "expires": "2027-03-07",
+      "at": "2026-12-07"
+    },
+    {
+      "check": "N8N-01",
+      "paths": [
+        "n8n-workflows/03-revision.json"
+      ],
+      "reason": "Workflow retirado: inactivo en producción desde 2026-12-07 (02) o antes (03, 04) y listado en RETIRADOS de deploy-workflows.sh. El JSON se conserva como historial.",
+      "expires": "2027-03-07",
+      "at": "2026-12-07"
+    },
+    {
+      "check": "N8N-01",
+      "paths": [
+        "n8n-workflows/04-publicacion.json"
+      ],
+      "reason": "Workflow retirado: inactivo en producción desde 2026-12-07 (02) o antes (03, 04) y listado en RETIRADOS de deploy-workflows.sh. El JSON se conserva como historial.",
+      "expires": "2027-03-07",
+      "at": "2026-12-07"
+    }
+  ],
   "live": {
     "urls": [],
     "aws": null
