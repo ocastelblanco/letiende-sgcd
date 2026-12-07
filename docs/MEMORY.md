@@ -131,11 +131,11 @@
 ### ADR-013 — Costo de Gemini: proyecto sin facturación, con respaldo de pago
 - **Fecha:** 2026-10-02 · **Revisado:** 2026-10-07 (T-0011)
 - **Estado:** Aceptado (decisión híbrida, 2026-10-07)
-- **Decisión:** el flujo usa el proyecto de AI Studio **`letiende-sgcd`** (`gen-lang-client-0504667110`, cuenta `letiende.co@gmail.com`), en **Nivel gratuito**, sin facturación: costo cero garantizado. El proyecto de pago **«Contenidos n8n»** (`gen-lang-client-0772425569`, Nivel 1, prepago con tope de COP 5.000) queda como respaldo **sin usar**; solo se activa si los datos de `pipeline_steps` muestran que la cuota gratuita no alcanza.
+- **Decisión:** el flujo usa el proyecto de AI Studio **`SGCD-Gratis`** (antes `letiende-sgcd`; `gen-lang-client-0504667110`, cuenta `letiende.co@gmail.com`), en **Nivel gratuito**, sin facturación: costo cero garantizado. El proyecto de pago **`SGCD-Prepago`** (antes «Contenidos n8n»; `gen-lang-client-0772425569`, Nivel 1, prepago con tope de COP 5.000) queda como respaldo **sin usar**; solo se activa si los datos de `pipeline_steps` muestran que la cuota gratuita no alcanza.
 - **Razón:** la decisión provisional del 2026-10-03 era medir el consumo con la cuenta de pago, pero el flujo aún no completa un ciclo: no hay nada que medir y cada prueba de las Fases 2 y 3 cobraría. Hay un solo proyecto gratuito: no se multiplican cuotas (plan §3).
 - **Consecuencias:** ante un 429 el item pasa a `waiting_quota` y se reintenta tras el reinicio diario (medianoche del Pacífico). Google puede usar el contenido de la capa gratuita para mejorar sus productos (aceptado: es contenido que se publica). La clave nueva (sufijo `ND5Q`) está en `credentials.env` y **en producción desde el 2026-10-07** (`.env` de la VM, con copia `.env.bak`; verificado dentro del contenedor). La clave de pago (`oUDQ`) ya no la usa n8n.
 
-**Límites del proyecto `letiende-sgcd` (Nivel gratuito), leídos en AI Studio el 2026-10-07:**
+**Límites del proyecto `SGCD-Gratis` (Nivel gratuito), leídos en AI Studio el 2026-10-07:**
 
 | Modelo (ID de la API) | RPM | TPM | RPD | Nota |
 |---|---|---|---|---|
