@@ -2,19 +2,27 @@
 // Tests unitarios del handler Lambda
 
 import { jest } from '@jest/globals';
+import { Readable } from 'stream';
+import { writeFileSync } from 'fs';
 
-// Mock de S3Client
-jest.mock('@aws-sdk/client-s3', () => ({
-  S3Client: jest.fn().mockImplementation(() => ({
-    send: jest.fn(),
-  })),
+// send devuelve un cuerpo legible para la descarga y vacío para la subida
+const send = jest.fn(async () => ({ Body: Readable.from(['video']) }));
+
+// En ESM, jest.mock no se eleva sobre los import: hay que usar unstable_mockModule
+// y cargar el handler después con import() dinámico.
+jest.unstable_mockModule('@aws-sdk/client-s3', () => ({
+  S3Client: jest.fn().mockImplementation(() => ({ send })),
   GetObjectCommand: jest.fn(),
   PutObjectCommand: jest.fn(),
 }));
 
 // Mock de execFile (FFmpeg)
-jest.mock('child_process', () => ({
-  execFile: jest.fn((cmd, args, cb) => cb(null, '', '')),
+jest.unstable_mockModule('child_process', () => ({
+  // Simula FFmpeg: crea el archivo de salida, que es el último argumento
+  execFile: jest.fn((cmd, args, cb) => {
+    writeFileSync(args[args.length - 1], 'salida');
+    cb(null, '', '');
+  }),
 }));
 
 describe('handler', () => {
@@ -27,10 +35,26 @@ describe('handler', () => {
       target_bucket: 'letiende-processed-assets',
     });
 
-    // Con operación desconocida, no hay outputs pero tampoco error fatal
-    expect(result).toHaveProperty('success');
-    expect(result).toHaveProperty('outputs');
+    // Con operación desconocida no hay outputs, pero tampoco error fatal
+    expect(result.success).toBe(true);
+    expect(result.error).toBeNull();
+    expect(result.outputs).toEqual({});
     expect(result).toHaveProperty('duration_seconds');
+  });
+
+  it('procesa una operación conocida y devuelve la ruta de salida', async () => {
+    const { handler } = await import('../index.js');
+    const result = await handler({
+      content_item_id: 'test-uuid',
+      r2_key: 'letiende-raw-assets/raw/test.mp4',
+      operations: ['resize_9_16'],
+      target_bucket: 'letiende-processed-assets',
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.outputs).toEqual({
+      instagram_reel: 'letiende-processed-assets/processed/test-uuid/instagram_reel.mp4',
+    });
   });
 
   it('estructura de respuesta correcta en éxito', () => {
