@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "project": "flujo-n8n",
+  "confirmed": true,
+  "level": 2,
+  "signals": {
+    "pii": true,
+    "custom_auth": true
+  },
+  "signal_evidence": {
+    "pii": [
+      {
+        "file": "docs/operations.md:35",
+        "match": "datos sensibles"
+      }
+    ],
+    "custom_auth": [
+      {
+        "file": "docs/TODO.md:112",
+        "match": "entra ID"
+      }
+    ]
+  },
+  "facets": [
+    "baseline",
+    "node-backend",
+    "serverless-aws",
+    "supabase",
+    "llm-integration",
+    "containers",
+    "automation-lowcode",
+    "ci-cd"
+  ],
+  "facets_disabled": [
+    "serverless-aws"
+  ],
+  "exclude_paths": [],
+  "accepted": [],
+  "live": {
+    "urls": [],
+    "aws": null
+  },
+  "confirmed_at": "2026-12-07"
+}

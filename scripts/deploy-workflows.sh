@@ -46,11 +46,12 @@ done
 API="https://n8n.letiende.co/api/v1"
 BACKUP_MAX_AGE_S=3600
 # archivo:id de producción (inmutables, ver CLAUDE.md). WF03 va al final a propósito.
-WORKFLOWS="02-generacion:lF8QngxsBPpgta2G 05-metricas:RxayCUeh3qCY2JIY"
+WORKFLOWS="05-metricas:RxayCUeh3qCY2JIY"
 # Flujos viejos con Telegram Trigger propio: ya no se despliegan. Un Telegram Trigger activo vuelve a registrar su webhook cada vez que n8n
 # arranca y le quita el bot al router (ADR-012); --retirar-viejos los desactiva. WF04 también: su cron tomaba las piezas aprobadas,
 # las pasaba a publishing y fallaba al armar el paquete (2026-11-04); la publicación vuelve en la Fase 5
-RETIRADOS="01-ingesta:ZE5IjN2YzTX15Qm4 03-revision:unOTijMfyurxMcB1 04-publicacion:4z8wU9qrV4rw5NC2"
+# WF02 se retiró el 2026-12-07 (auditoría OWASP): su webhook sgcd-generacion no tenía autenticación y WF20/WF11 ya hacen su trabajo
+RETIRADOS="01-ingesta:ZE5IjN2YzTX15Qm4 02-generacion:lF8QngxsBPpgta2G 03-revision:unOTijMfyurxMcB1 04-publicacion:4z8wU9qrV4rw5NC2"
 # archivos nuevos, en orden de dependencia (los subworkflows antes que quien los llama); NO_ACTIVAR se crea y se deja inactivo
 NEW_WORKFLOWS="10-extraer-visual 11-redactar-captions 12-validar-captions 32-enviar-revision 20-procesar-pieza 21-reintentar-pendientes 22-revisar-plazos 30-recibir-pieza 31-atender-revision 00-router-telegram"
 NO_ACTIVAR=""

@@ -240,7 +240,7 @@ ingested ──► processing ──► ready_for_review
 | Path | Workflow | Método | Caller | Descripción |
 |---|---|---|---|---|
 | `/webhook/[telegram-id]` | WF1 ⚠️ | POST | Telegram API | Recibe mensajes y archivos del bot. ⚠️ WF03 tiene otro Telegram Trigger y le quita el webhook (ADR-012) |
-| `/webhook/sgcd-generacion` | WF2 | POST | WF1 (HTTP node) | Dispara generación con `{ content_item_id }` |
+| `/webhook/sgcd-generacion` | WF2 | POST | WF1 (HTTP node) | **Retirado el 2026-12-07** (WF02 desactivado; no tenía autenticación). Dispara generación con `{ content_item_id }` |
 | `/webhook/sgcd-revision` | WF3 | POST | WF2 (HTTP node) | Dispara revisión con `{ content_item_id }` |
 | `/webhook/sgcd-publicacion` | WF4 | POST | WF3 (callback Telegram) | Dispara publicación con `{ content_item_id }` |
 | `/api/v1/workflows` | — | GET/POST | Scripts locales | API de gestión de n8n |
