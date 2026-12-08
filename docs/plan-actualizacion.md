@@ -138,6 +138,8 @@ El mismo ejercicio se hace para Cloudinary (25 créditos/mes), R2 (10 GB) y Supa
 
 **Salida:** 20 piezas revisadas por el equipo con su trazabilidad completa en `review_actions`.
 
+**Resultado (2026-12-07, T-0041): cumplida.** 25 piezas con decisión (23 aprobadas, 2 descartadas) y 0 filas de `review_actions` sin actor. Detalle e indicadores en `docs/MEMORY.md` §9. Manual para el equipo: [`manual-revision.md`](manual-revision.md).
+
 ### Fase 5 — Publicación automática en Instagram
 
 - La cuenta es Creator y está vinculada a una página de Facebook; la API de publicación de contenido de Instagram admite cuentas profesionales (Business y Creator). Se verifican los permisos vigentes al iniciar la fase.

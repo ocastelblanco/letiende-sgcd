@@ -1,6 +1,6 @@
 # Uso del bot de Telegram — SGCD Le Tiende
 
-> Referencia de lo que se puede hacer en el grupo de contenidos y de cómo responde el bot. Describe el comportamiento **vigente** (Fase 4). Se mantiene sincronizada con los workflows `30 - Recibir pieza`, `32 - Enviar a revisión`, `31 - Atender revisión` y `22 - Revisar plazos`; si cambias uno de ellos, actualiza este documento. La tabla de verdad técnica (estados desde los que funciona cada botón) está en [`review-flow.md`](review-flow.md).
+> Referencia de lo que se puede hacer en el grupo de contenidos y de cómo responde el bot. Describe el comportamiento **vigente** (Fase 4). Se mantiene sincronizada con los workflows `30 - Recibir pieza`, `32 - Enviar a revisión`, `31 - Atender revisión` y `22 - Revisar plazos`; si cambias uno de ellos, actualiza este documento. La tabla de verdad técnica (estados desde los que funciona cada botón) está en [`review-flow.md`](review-flow.md); la guía corta para quien revisa, en [`manual-revision.md`](manual-revision.md).
 
 El bot **no tiene comandos con barra** (`/algo`): se usa enviando archivos al grupo y tocando los botones de las propuestas.
 
