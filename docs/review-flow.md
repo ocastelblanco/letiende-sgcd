@@ -1,6 +1,6 @@
 # Flujo de revisión — referencia
 
-> Referencia técnica del comportamiento de los botones de revisión (WF31, Fase 4). No es el manual para el equipo: es la tabla de verdad que ese manual debe respetar. Fuente: `n8n-workflows/31-atender-revision.json`, nodo «Aplicar acción».
+> Referencia técnica del comportamiento de los botones de revisión (WF31, Fase 4). No es el manual para el equipo (ese es [`manual-revision.md`](manual-revision.md)): es la tabla de verdad que ese manual debe respetar. Fuente: `n8n-workflows/31-atender-revision.json`, nodo «Aplicar acción».
 
 ## Cómo llega una propuesta
 

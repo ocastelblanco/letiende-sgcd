@@ -2,31 +2,29 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0042** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0043** (T-0036 está reservada para la limpieza final del backlog).
 
-**Fase activa:** Fase 0 — Restablecer, respaldar y asegurar (ver `docs/plan-actualizacion.md` §4).
+**Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
 ---
 
-## Tarea 1 — T-0041 — [PRUEBA]: Salida de la Fase 4: 20 piezas revisadas por el equipo
+## Tarea 1 — T-0043 — [SEGURIDAD]: Verificación en vivo antes de la Fase 5 y comprobación del borrado de datos
 
-**Origen:** Plan §4, Fase 4: «20 piezas revisadas por el equipo con su trazabilidad completa en `review_actions`». Con T-0040 el flujo de revisión está completo (objeciones, plazos y reabrir).
+**Origen:** `docs/security.md` §3: repetir `verify` antes de la Fase 5 y revisar el job `purge-personal-data`; la Fase 5 añade tokens de Instagram y publicación real.
 
 **Archivos:**
+- `docs/security.md` (resultados)
 - `docs/MEMORY.md`
-- `docs/plan-actualizacion.md` (cierre de la fase)
-
-**Avance (2026-11-04):** 10 piezas con decisión (9 aprobadas, 1 descartada): 5 reales con el equipo y 5 del set dorado revisadas por Oliver para escribir el manual de Editar y Objetar/Resolver. Faltan 10, con el equipo y el manual en mano (desde 2026-11-05). Ver MEMORY §9.
 
 **Qué hacer:**
-1. Con el equipo (3 personas) revisando piezas reales por el grupo: Aprobar, Editar, Regenerar, Objetar y Descartar según corresponda, hasta sumar 20 piezas con decisión.
-2. Consultar `review_summary` y `review_item_stats`: % aprobado sin edición, ediciones, regeneraciones y objeciones por pieza; comprobar que cada acción tiene actor y que no quedan `unauthorized_user` inesperados en `error_log`.
-3. Documentar el resultado y los problemas de uso que reporte el equipo; abrir tareas para los que bloqueen la Fase 5.
+1. Con autorización explícita del usuario en la sesión: `owasp-security-verification` en modo `live` (GET/HEAD/OPTIONS a `n8n.letiende.co`) y `report`.
+2. Consultar `cron.job_run_details` del job `purge-personal-data` (primera corrida: 2026-12-08, 03:00 de Bogotá) y confirmar que corre sin error.
+3. Si el diseño de la Fase 5 de T-0042 añade agentes o herramientas de IA, reactivar la faceta `ai-agents`.
 
 **Definition of done:**
-- [ ] 20 piezas con decisión y `review_actions` completo (actor en cada fila)
-- [ ] Indicadores de la fase documentados en `docs/MEMORY.md`
-- [ ] Problemas de uso listados con su tarea de corrección
+- [ ] `live` y `report` ejecutados; fallas nuevas, si hay, con tarea
+- [ ] Job de retención confirmado (o corregido)
+- [ ] Resultado en `docs/security.md` §3
 
 ---
 
@@ -54,6 +52,7 @@
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-07 | T-0041 | Salida de la Fase 4: 20 piezas revisadas por el equipo | **Cumplida: 25 piezas con decisión** (23 aprobadas, 2 descartadas), 0 filas de `review_actions` sin actor, 0 `unauthorized_user`. Prueba final en producción (2 eventos, vinilos, café, cóctel, libros): 100 de 100 ejecuciones en `success`, 0 errores en `error_log`, todos los botones sin fallos. `review_summary`: 56,5 % aprobado sin edición, 0,52 ediciones, 0,30 regeneraciones y 0,15 objeciones por pieza. Participación desigual (Oliver 23 de 25 piezas). Manual para el equipo en `docs/manual-revision.md`. Sin problemas de uso reportados. |
 | 2026-10-26 | T-0040 | Recordatorio a las 24 h y estado `stalled` a las 48 h | `n8n-workflows/22-revisar-plazos.json` (cron cada hora, 4 nodos): sobre las piezas en `ready_for_review` cuenta desde su último `review_send` exitoso; a las 24 h manda un recordatorio una sola vez por propuesta (el reclamo es una fila `review_reminder` con la restricción única de `pipeline_steps`) y a las 48 h pasa la pieza a `stalled` (condicional al estado) con un mensaje con 🔓 Reabrir y ❌ Descartar. WF31 gana la acción `reopen` (stalled → `ready_for_review` y reenvío de la propuesta, que reinicia los plazos) y `discard` ahora también acepta `stalled`. `migration-006-reopen.sql` probada en un Postgres desechable y aplicada. `scripts/prueba-plazos-t0040.py` (workflow temporal que invoca al WF22) en dev: 11 de 11, también la segunda vuelta sin repetir. Efecto colateral: en la primera corrida el WF22 detuvo una pieza real de más de 48 h (`8c567307…`, «El museo de la inocencia», creada el 24 de octubre); es el comportamiento previsto y se reabre con el botón. Datos de prueba borrados. **Sin desplegar a producción** (ver MEMORY). |
 | 2026-10-26 | T-0037 | Salida de la Fase 3: 20 corridas punta a punta en producción | `scripts/medir-fase3.py` (simulación por defecto, `--run` mide; sube las fotos del set dorado al chat privado, las manda al router de producción de una en una y mide con `pipeline_steps`). **20 de 20 (100 %), p50 18,2 s, p95 26,2 s, máximo 41,9 s: la Fase 3 cumple su criterio (≥ 95 % y p95 < 120 s).** Un solo reintento diferido: una pieza repitió `write_captions` y `validate_captions` (intento 2) y terminó en 25,4 s; ningún 429 ni 503. Valor atípico: la última pieza tardó 41,9 s sin reintentos ni fallos y no se identificó la causa (no se guarda la duración por paso en el resumen; la fila de `pipeline_steps` se borra al limpiar). Datos de prueba borrados; resumen en `golden-set/results/fase3-20261026-184255.json` (fuera de git). |
 | 2026-10-26 | T-0039 | Botón «Objetar» y política de aprobación | Política confirmada por el usuario: cualquier usuario autorizado puede aprobar (también quien envió la pieza); una objeción abierta bloquea la aprobación; cualquier autorizado la resuelve; recordatorio a 24 h y `stalled` a 48 h (→ T-0040). `migration-005-objeciones.sql` (acciones `object`, `objectreply`, `resolve`, índice parcial y `objections` en las vistas), probada en un Postgres desechable y aplicada en producción. WF32 añade 💬 Objetar y ✔️ Resolver objeción; el router distingue la respuesta a una objeción de la de «Editar» por el 💬 del mensaje; WF31 bloquea `approve` mientras la última acción entre `objectreply` y `resolve` sea `objectreply`. `scripts/prueba-objeciones-t0039.py` por el router de dev: 11 de 11 (más T-0035 y T-0038 sin regresiones). Datos de prueba borrados. **Sin desplegar a producción** (ver MEMORY). |
