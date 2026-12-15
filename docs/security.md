@@ -65,7 +65,18 @@ Las excepciones de N8N-01 (webhook del router y workflows retirados) están en `
 
 **Corrida del 2026-12-07 tras cerrar BASE-25** (skill 2.0.0): 0 fallas, 60 cumplen, 0 sin verificar, 3 no aplican. Las ejecuciones de producción anteriores al despliegue conservan el token del bot hasta caducar (14 días); las posteriores no lo contienen.
 
-**Siguiente verificación:** con la versión 2.0 de la skill y antes de la Fase 5 (publicación en Instagram: tokens, medios y publicación real).
+**Verificación en vivo antes de la Fase 5 (2026-12-08, T-0043)**: modo `live` autorizado sobre `https://n8n.letiende.co`, solo GET, HEAD y OPTIONS. Resultado: 6 chequeos cumplen, 1 falla, 1 no aplica y 1 queda sin verificar. `report`: 0 fallas, 60 cumplen y 3 no aplican en los chequeos de código.
+- **Cumplen:** HSTS `max-age=31536000` (LIVE-01, así que el Caddyfile con HSTS ya está en la VM), LIVE-03, sin CORS abierto (LIVE-04), TLS 1.1 o menor rechazado (LIVE-06), redirección 308 a HTTPS (LIVE-07) y LIVE-08.
+- **No aplica:** LIVE-05. **Sin verificar:** LIVE-09.
+- **Falla LIVE-02:** la CSP solo se enviaba como `Content-Security-Policy-Report-Only`. La emite n8n, no Caddy.
+- **Job de retención:** `purge-personal-data` corrió `succeeded` el 2026-12-08 a las 08:00 UTC.
+
+**LIVE-02, CSP obligatoria (2026-12-15).** n8n 2.41.6 la admite con `N8N_CONTENT_SECURITY_POLICY=default`, que vuelve obligatoria su propia política: `script-src <nonce> 'strict-dynamic' 'unsafe-eval'; object-src 'none'; base-uri 'none'`. Fuente: `packages/@n8n/config/src/configs/security.config.ts` y `content-security-policy.ts` en la etiqueta `n8n@2.41.6`. La cabecera se aplica solo a respuestas HTML que no traen su propia política, así que no toca el webhook de Telegram (JSON) ni las páginas de formularios, que tienen la suya.
+- **Prueba en dev:** Chrome sin interfaz controlado por el protocolo de depuración. Se recorrieron inicio de sesión, lista de workflows, el canvas de «20 - Procesar pieza» (24 de 24 nodos), el panel de un nodo Code con su editor, credenciales y ajustes. **0 violaciones de CSP y 0 excepciones de JavaScript.** El único error de consola fue el 401 esperado antes de iniciar sesión.
+- **Limitación:** `'unsafe-eval'` sigue en la política porque el evaluador de expresiones del editor (`legacy`, el predeterminado) lo necesita. 2.41.6 ya trae el motor QuickJS para el editor (`N8N_EXPRESSION_ENGINE_FRONTEND=quickjs`, marcado como experimental en el backend). Pero la prueba e2e de n8n con CSP sin `'unsafe-eval'` existe solo en la rama principal, no en esta versión, y todavía tolera un `eval` conocido en `assets/vendor.js` (una prueba de `zod`). No se quita por ahora; se revisa en una actualización de n8n.
+- **Variable añadida** en `docker-compose.yml` y `docker-compose.dev.yml`. **Pendiente de desplegar a producción**, con `deploy-n8n.sh --apply` y respaldo previo. Después, volver a correr `live` para confirmar LIVE-02.
+
+**Siguiente verificación:** `live` tras desplegar la CSP, y `verify` al terminar la tarea de publicar de la Fase 5 (tokens de Instagram y publicación real).
 
 ## 4. Riesgos aceptados
 
