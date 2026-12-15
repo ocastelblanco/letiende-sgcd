@@ -33,6 +33,8 @@ services:
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=336
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # CSP obligatoria: la política propia de n8n (nonce + strict-dynamic), que antes solo se reportaba (LIVE-02, T-0043)
+      - N8N_CONTENT_SECURITY_POLICY=default
       # Credenciales de servicios externos (inyectadas desde el sistema, no desde archivo)
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - TELEGRAM_APPROVER_CHAT_ID=${TELEGRAM_APPROVER_CHAT_ID}
