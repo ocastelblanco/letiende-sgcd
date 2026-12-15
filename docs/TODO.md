@@ -2,33 +2,13 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0044** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0045** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
 ---
 
-## Tarea 1 — T-0043 — [SEGURIDAD]: Verificación en vivo antes de la Fase 5 y comprobación del borrado de datos
-
-**Origen:** `docs/security.md` §3: repetir `verify` antes de la Fase 5 y revisar el job `purge-personal-data`; la Fase 5 añade tokens de Instagram y publicación real.
-
-**Archivos:**
-- `docs/security.md` (resultados)
-- `docs/MEMORY.md`
-
-**Qué hacer:**
-1. Con autorización explícita del usuario en la sesión: `owasp-security-verification` en modo `live` (GET/HEAD/OPTIONS a `n8n.letiende.co`) y `report`.
-2. Consultar `cron.job_run_details` del job `purge-personal-data` (primera corrida: 2026-12-08, 03:00 de Bogotá) y confirmar que corre sin error.
-3. Si el diseño de la Fase 5 de T-0042 añade agentes o herramientas de IA, reactivar la faceta `ai-agents`.
-
-**Definition of done:**
-- [ ] `live` y `report` ejecutados; fallas nuevas, si hay, con tarea
-- [ ] Job de retención confirmado (o corregido)
-- [ ] Resultado en `docs/security.md` §3
-
----
-
-## Tarea 2 — T-0044 — [FASE 5]: Captions en texto plano en toda la cadena
+## Tarea 1 — T-0044 — [FASE 5]: Captions en texto plano en toda la cadena
 
 **Origen:** `docs/fase5-diseno-instagram.md` §5.1 (tarea 2 del diseño). Instagram no tiene negrita ni cursiva y lo que el equipo revisa debe ser lo que se publica.
 
@@ -51,10 +31,34 @@
 
 ---
 
+## Tarea 2 — T-0045 — [FASE 5]: Imagen recortada en la propuesta
+
+**Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 3 del diseño) y §5.2. Instagram solo acepta JPEG con relación de 4:5 a 1,91:1, y el equipo debe aprobar la imagen tal como se publicará.
+
+**Archivos:**
+- `n8n-workflows/20-procesar-pieza.json` (sube la imagen a Cloudinary con recorte al centro, JPEG de 1.440 px como máximo)
+- `n8n-workflows/32-enviar-revision.json` (envía la imagen recortada en lugar del `file_id` original)
+- `n8n-workflows/31-atender-revision.json` (descartar borra la imagen de Cloudinary)
+- Migración de Supabase si hace falta guardar el `public_id`
+
+**Qué hacer:**
+1. Cambiar los workflows en dev con `n8n-mcp` y validarlos (`runtime` sin errores).
+2. Probar por el router de dev un caso de cada tipo: JPG, PNG, WebP, vertical, horizontal y cuadrada.
+3. Descartar una pieza de prueba y confirmar que la imagen desaparece de Cloudinary.
+4. Producción solo con autorización explícita.
+
+**Definition of done:**
+- [ ] La propuesta llega con la imagen recortada en los seis casos
+- [ ] Descartar borra la imagen de Cloudinary
+- [ ] Datos de prueba borrados (Supabase y Cloudinary)
+
+---
+
 ## Historial de tareas
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-15 | T-0043 | Verificación en vivo antes de la Fase 5 y CSP obligatoria | `live` autorizado (2026-12-08): 6 cumplen, LIVE-02 fallaba (CSP solo en modo de reporte); `report` con 0 fallas. Job `purge-personal-data` `succeeded` el 2026-12-08. CSP obligatoria con la política de n8n (`N8N_CONTENT_SECURITY_POLICY`), probada en dev con Chrome (0 violaciones) y desplegada en producción el 2026-12-15 (respaldo previo, 11 de 15 workflows activos, el usuario abrió los nodos Code de WF00 y WF31). `live` posterior: LIVE-02 en revisión por falta de `frame-ancestors`; añadida `frame-ancestors 'self'` (política escrita completa, probada en dev), pendiente de desplegar. Faceta `ai-agents` sin reactivar: la Fase 5 no añade agentes. |
 | 2026-12-15 | T-0042 | Permisos vigentes de la API de Instagram y diseño de la Fase 5 | Diseño en `docs/fase5-diseno-instagram.md`, con fuente por dato. La consola de Meta solo ofrece **Unified login** (no Instagram Login): app «Le Tiende - SGCD» del portafolio comercial, host `graph.facebook.com`, token de usuario del sistema **sin vencimiento** (`debug_token`), `appsecret_proof` obligatorio, límite de **100** publicaciones/día (0 usado). Cuenta `letiende_parkway` (`17841400295373580`); el token también ve `bar23.co` (uso posible en el ciclo) y trae `instagram_manage_messages` fijo: riesgo aceptado. Decisiones: sin negrita ni cursiva en todo el sistema; recorte al centro visible en la propuesta (Cloudinary en WF20). Fase 5 partida en 7 tareas; la 1 (app y token) hecha. |
 | 2026-12-07 | T-0041 | Salida de la Fase 4: 20 piezas revisadas por el equipo | **Cumplida: 25 piezas con decisión** (23 aprobadas, 2 descartadas), 0 filas de `review_actions` sin actor, 0 `unauthorized_user`. Prueba final en producción (2 eventos, vinilos, café, cóctel, libros): 100 de 100 ejecuciones en `success`, 0 errores en `error_log`, todos los botones sin fallos. `review_summary`: 56,5 % aprobado sin edición, 0,52 ediciones, 0,30 regeneraciones y 0,15 objeciones por pieza. Participación desigual (Oliver 23 de 25 piezas). Manual para el equipo en `docs/manual-revision.md`. Sin problemas de uso reportados. |
 | 2026-10-26 | T-0040 | Recordatorio a las 24 h y estado `stalled` a las 48 h | `n8n-workflows/22-revisar-plazos.json` (cron cada hora, 4 nodos): sobre las piezas en `ready_for_review` cuenta desde su último `review_send` exitoso; a las 24 h manda un recordatorio una sola vez por propuesta (el reclamo es una fila `review_reminder` con la restricción única de `pipeline_steps`) y a las 48 h pasa la pieza a `stalled` (condicional al estado) con un mensaje con 🔓 Reabrir y ❌ Descartar. WF31 gana la acción `reopen` (stalled → `ready_for_review` y reenvío de la propuesta, que reinicia los plazos) y `discard` ahora también acepta `stalled`. `migration-006-reopen.sql` probada en un Postgres desechable y aplicada. `scripts/prueba-plazos-t0040.py` (workflow temporal que invoca al WF22) en dev: 11 de 11, también la segunda vuelta sin repetir. Efecto colateral: en la primera corrida el WF22 detuvo una pieza real de más de 48 h (`8c567307…`, «El museo de la inocencia», creada el 24 de octubre); es el comportamiento previsto y se reabre con el botón. Datos de prueba borrados. **Sin desplegar a producción** (ver MEMORY). |
