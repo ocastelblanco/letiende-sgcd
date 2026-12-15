@@ -66,3 +66,9 @@ Las excepciones de N8N-01 (webhook del router y workflows retirados) están en `
 **Corrida del 2026-12-07 tras cerrar BASE-25** (skill 2.0.0): 0 fallas, 60 cumplen, 0 sin verificar, 3 no aplican. Las ejecuciones de producción anteriores al despliegue conservan el token del bot hasta caducar (14 días); las posteriores no lo contienen.
 
 **Siguiente verificación:** con la versión 2.0 de la skill y antes de la Fase 5 (publicación en Instagram: tokens, medios y publicación real).
+
+## 4. Riesgos aceptados
+
+| Fecha | Riesgo | Por qué se acepta | Mitigación |
+|---|---|---|---|
+| 2026-12-15 | El token de Instagram (usuario del sistema, sin vencimiento) trae `instagram_manage_messages`, que el flujo no usa, y puede publicar también en `bar23.co` | La configuración Unified login incluye ese permiso siempre y la consola no deja quitarlo; `bar23.co` puede usarse en este ciclo (ADR-016) | `appsecret_proof` obligatorio: el token solo no sirve sin la clave secreta. El token vive solo en `credentials.env` y en una credencial de n8n, nunca en datos de ejecución. El flujo publica únicamente en el ID fijo `INSTAGRAM_USER_ID`. Alerta diaria si el token deja de ser válido. Se revoca desde el portafolio comercial |

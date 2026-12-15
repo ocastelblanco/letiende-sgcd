@@ -2,7 +2,7 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0043** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0044** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
@@ -28,23 +28,26 @@
 
 ---
 
-## Tarea 2 — T-0042 — [VERIFICACIÓN]: Permisos vigentes de la API de Instagram y diseño de la Fase 5
+## Tarea 2 — T-0044 — [FASE 5]: Captions en texto plano en toda la cadena
 
-**Origen:** Plan §4, Fase 5: «se verifican los permisos vigentes al iniciar la fase». Antes de construir hay que saber qué permite hoy la API de publicación para una cuenta Creator vinculada a una página de Facebook.
+**Origen:** `docs/fase5-diseno-instagram.md` §5.1 (tarea 2 del diseño). Instagram no tiene negrita ni cursiva y lo que el equipo revisa debe ser lo que se publica.
 
 **Archivos:**
-- `docs/plan-actualizacion.md` (Fase 5 ajustada si algo cambia)
-- `docs/MEMORY.md` (ADR de publicación y gotchas)
+- `n8n-workflows/12-validar-captions.json` (deja de poner «Le Tiende» en negrita; solo exige la mención)
+- `n8n-workflows/00-router-telegram.json` (deja de convertir `entities` a `**…**` y `__…__`)
+- `n8n-workflows/32-enviar-revision.json` (deja de pintar formato)
+- `docs/manual-revision.md`, `docs/telegram-commands.md`, `docs/review-flow.md`
 
 **Qué hacer:**
-1. Consultar la documentación oficial vigente (Instagram Graph API, publicación de contenido): requisitos de cuenta, permisos y revisión de la app, límites de publicaciones por día, formatos y tamaños de imagen (¿la imagen debe ser una URL pública?), tokens de larga duración y su renovación.
-2. Comprobar con el usuario qué existe ya: app de Meta, página vinculada, usuario de prueba, y qué falta crear.
-3. Escribir el diseño del flujo (aprobación → contenedor → `media_publish` → `instagram_post_id` → `published`), dónde vive la imagen publicable (Cloudinary/R2) y la alerta de vencimiento del token (OWASP A07); partir en tareas atómicas.
+1. Cambiar los tres workflows en dev con `n8n-mcp` y validarlos (`runtime` sin errores).
+2. Prueba por el router de dev: pieza nueva sin `**`; edición con negrita y cursiva en Telegram → se guarda texto plano y la propuesta se ve sin formato.
+3. Actualizar los tres documentos del equipo.
+4. Producción solo con autorización explícita.
 
 **Definition of done:**
-- [ ] Permisos, límites y formatos documentados con su fuente
-- [ ] Qué falta por crear en Meta, listado y acordado con el usuario
-- [ ] Fase 5 partida en tareas con criterios de salida
+- [ ] WF12, router y WF32 sin formato, validados en dev
+- [ ] Prueba de punta a punta en dev con datos borrados
+- [ ] Documentos del equipo actualizados
 
 ---
 
@@ -52,6 +55,7 @@
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-15 | T-0042 | Permisos vigentes de la API de Instagram y diseño de la Fase 5 | Diseño en `docs/fase5-diseno-instagram.md`, con fuente por dato. La consola de Meta solo ofrece **Unified login** (no Instagram Login): app «Le Tiende - SGCD» del portafolio comercial, host `graph.facebook.com`, token de usuario del sistema **sin vencimiento** (`debug_token`), `appsecret_proof` obligatorio, límite de **100** publicaciones/día (0 usado). Cuenta `letiende_parkway` (`17841400295373580`); el token también ve `bar23.co` (uso posible en el ciclo) y trae `instagram_manage_messages` fijo: riesgo aceptado. Decisiones: sin negrita ni cursiva en todo el sistema; recorte al centro visible en la propuesta (Cloudinary en WF20). Fase 5 partida en 7 tareas; la 1 (app y token) hecha. |
 | 2026-12-07 | T-0041 | Salida de la Fase 4: 20 piezas revisadas por el equipo | **Cumplida: 25 piezas con decisión** (23 aprobadas, 2 descartadas), 0 filas de `review_actions` sin actor, 0 `unauthorized_user`. Prueba final en producción (2 eventos, vinilos, café, cóctel, libros): 100 de 100 ejecuciones en `success`, 0 errores en `error_log`, todos los botones sin fallos. `review_summary`: 56,5 % aprobado sin edición, 0,52 ediciones, 0,30 regeneraciones y 0,15 objeciones por pieza. Participación desigual (Oliver 23 de 25 piezas). Manual para el equipo en `docs/manual-revision.md`. Sin problemas de uso reportados. |
 | 2026-10-26 | T-0040 | Recordatorio a las 24 h y estado `stalled` a las 48 h | `n8n-workflows/22-revisar-plazos.json` (cron cada hora, 4 nodos): sobre las piezas en `ready_for_review` cuenta desde su último `review_send` exitoso; a las 24 h manda un recordatorio una sola vez por propuesta (el reclamo es una fila `review_reminder` con la restricción única de `pipeline_steps`) y a las 48 h pasa la pieza a `stalled` (condicional al estado) con un mensaje con 🔓 Reabrir y ❌ Descartar. WF31 gana la acción `reopen` (stalled → `ready_for_review` y reenvío de la propuesta, que reinicia los plazos) y `discard` ahora también acepta `stalled`. `migration-006-reopen.sql` probada en un Postgres desechable y aplicada. `scripts/prueba-plazos-t0040.py` (workflow temporal que invoca al WF22) en dev: 11 de 11, también la segunda vuelta sin repetir. Efecto colateral: en la primera corrida el WF22 detuvo una pieza real de más de 48 h (`8c567307…`, «El museo de la inocencia», creada el 24 de octubre); es el comportamiento previsto y se reabre con el botón. Datos de prueba borrados. **Sin desplegar a producción** (ver MEMORY). |
 | 2026-10-26 | T-0037 | Salida de la Fase 3: 20 corridas punta a punta en producción | `scripts/medir-fase3.py` (simulación por defecto, `--run` mide; sube las fotos del set dorado al chat privado, las manda al router de producción de una en una y mide con `pipeline_steps`). **20 de 20 (100 %), p50 18,2 s, p95 26,2 s, máximo 41,9 s: la Fase 3 cumple su criterio (≥ 95 % y p95 < 120 s).** Un solo reintento diferido: una pieza repitió `write_captions` y `validate_captions` (intento 2) y terminó en 25,4 s; ningún 429 ni 503. Valor atípico: la última pieza tardó 41,9 s sin reintentos ni fallos y no se identificó la causa (no se guarda la duración por paso en el resumen; la fila de `pipeline_steps` se borra al limpiar). Datos de prueba borrados; resumen en `golden-set/results/fase3-20261026-184255.json` (fuera de git). |
