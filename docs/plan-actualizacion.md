@@ -142,9 +142,9 @@ El mismo ejercicio se hace para Cloudinary (25 créditos/mes), R2 (10 GB) y Supa
 
 ### Fase 5 — Publicación automática en Instagram
 
-- La cuenta es Creator y está vinculada a una página de Facebook; la API de publicación de contenido de Instagram admite cuentas profesionales (Business y Creator). Se verifican los permisos vigentes al iniciar la fase.
-- Flujo: aprobación → contenedor de medios → `media_publish` → guardar `instagram_post_id` → estado `published`.
-- Tokens de larga duración con alerta antes de vencer (OWASP A07).
+- Diseño y tareas en `docs/fase5-diseno-instagram.md` (T-0042, 2026-12-15). Permisos verificados: la app de Meta usa **Unified login** (`graph.facebook.com`, token de usuario del sistema sin vencimiento, `appsecret_proof` obligatorio); no hace falta Página de Facebook.
+- Flujo: imagen recortada y subida a Cloudinary desde la propuesta → aprobación → contenedor de medios → `media_publish` → guardar `instagram_post_id` → estado `published`. Captions en texto plano.
+- Alerta si el token deja de ser válido (OWASP A07); ya no hay vencimiento que refrescar.
 - El paquete manual por Telegram queda como respaldo y sigue siendo el canal para TikTok y YouTube.
 
 **Salida:** 10 publicaciones reales automáticas sin intervención y cero tokens vencidos sin alerta.
