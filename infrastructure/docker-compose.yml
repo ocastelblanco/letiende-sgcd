@@ -33,8 +33,9 @@ services:
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=336
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
-      # CSP obligatoria: la política propia de n8n (nonce + strict-dynamic), que antes solo se reportaba (LIVE-02, T-0043)
-      - N8N_CONTENT_SECURITY_POLICY=default
+      # CSP obligatoria (LIVE-02, T-0043): la política por defecto de n8n 2.41.6 (DEFAULT_CONTENT_SECURITY_POLICY)
+      # más frame-ancestors, que ASVS pide aunque X-Frame-Options ya lo cubra. Revisarla al actualizar n8n.
+      - "N8N_CONTENT_SECURITY_POLICY=script-src <nonce> 'strict-dynamic' 'unsafe-eval'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
       # Credenciales de servicios externos (inyectadas desde el sistema, no desde archivo)
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - TELEGRAM_APPROVER_CHAT_ID=${TELEGRAM_APPROVER_CHAT_ID}
