@@ -10,7 +10,8 @@
     "31-atender-revision": "LKJSkdhyhTGJNJyG",
     "00-router-telegram": "niuSWKzqz1b8vl6b",
     "32-enviar-revision": "gqvjSbqHdigPIFN5",
-    "22-revisar-plazos": "2ANzBvqB1R9xflc1"
+    "22-revisar-plazos": "2ANzBvqB1R9xflc1",
+    "13-preparar-imagen": "4gGIkLDzh83ePOO8"
   },
   "prod": {
     "10-extraer-visual": "F26dBcbB29IkWrcZ",
@@ -22,6 +23,7 @@
     "31-atender-revision": "DY170Fh9IiMGvEC0",
     "00-router-telegram": "vTgHoCZ65ozAUpM1",
     "32-enviar-revision": "EzN8Hps2lo5Ali3c",
-    "22-revisar-plazos": "juqPlA6sYhQjxA13"
+    "22-revisar-plazos": "juqPlA6sYhQjxA13",
+    "13-preparar-imagen": null
   }
 }

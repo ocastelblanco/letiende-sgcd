@@ -2,38 +2,15 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0046** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0047** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
 ---
 
-## Tarea 1 — T-0045 — [FASE 5]: Imagen recortada en la propuesta
+## Tarea 1 — T-0046 — [FASE 5]: Publicar en Instagram al aprobar
 
-**Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 3 del diseño) y §5.2. Instagram solo acepta JPEG con relación de 4:5 a 1,91:1, y el equipo debe aprobar la imagen tal como se publicará.
-
-**Archivos:**
-- `n8n-workflows/20-procesar-pieza.json` (sube la imagen a Cloudinary con recorte al centro, JPEG de 1.440 px como máximo)
-- `n8n-workflows/32-enviar-revision.json` (envía la imagen recortada en lugar del `file_id` original)
-- `n8n-workflows/31-atender-revision.json` (descartar borra la imagen de Cloudinary)
-- Migración de Supabase si hace falta guardar el `public_id`
-
-**Qué hacer:**
-1. Cambiar los workflows en dev con `n8n-mcp` y validarlos (`runtime` sin errores).
-2. Probar por el router de dev un caso de cada tipo: JPG, PNG, WebP, vertical, horizontal y cuadrada.
-3. Descartar una pieza de prueba y confirmar que la imagen desaparece de Cloudinary.
-4. Producción solo con autorización explícita.
-
-**Definition of done:**
-- [ ] La propuesta llega con la imagen recortada en los seis casos
-- [ ] Descartar borra la imagen de Cloudinary
-- [ ] Datos de prueba borrados (Supabase y Cloudinary)
-
----
-
-## Tarea 2 — T-0046 — [FASE 5]: Publicar en Instagram al aprobar
-
-**Origen:** `docs/fase5-diseno-instagram.md` §3 y §4 (tarea 4 del diseño). Depende de T-0045: publica la imagen recortada de Cloudinary.
+**Origen:** `docs/fase5-diseno-instagram.md` §3 y §4 (tarea 4 del diseño). Usa la imagen recortada de T-0045 (`processed_urls.instagram.url`).
 
 **Archivos:**
 - `n8n-workflows/40-publicar-instagram.json` (nuevo: contenedor → estado → `media_publish`)
@@ -54,10 +31,32 @@
 
 ---
 
+## Tarea 2 — T-0047 — [FASE 5]: Errores y reintentos de la publicación
+
+**Origen:** `docs/fase5-diseno-instagram.md` §3 y §4 (tarea 5 del diseño); regla A07 de `CLAUDE.md`: ningún 401 de una red social se silencia.
+
+**Archivos:**
+- `n8n-workflows/40-publicar-instagram.json` (ramas de error)
+- `n8n-workflows/21-reintentar-pendientes.json` o un cron propio para las piezas `approved` pendientes
+- `docs/tech-specs.md`
+
+**Qué hacer:**
+1. Clasificar las respuestas de Meta: `401` o token inválido, contenedor `ERROR` o `EXPIRED`, límite diario (`content_publishing_limit`) y fallos pasajeros.
+2. Cada fallo: `error_log`, alerta a `TELEGRAM_ADMIN_CHAT_ID` y estado de la pieza (`error`, o pendiente de reintento si es pasajero), con espera de 30 s entre publicaciones.
+3. Probar en dev cada rama con respuestas simuladas o un token inválido, sin publicar.
+
+**Definition of done:**
+- [ ] Cada tipo de fallo deja fila en `error_log` y alerta
+- [ ] Un fallo pasajero se reintenta solo, con tope de intentos
+- [ ] Ningún contenedor `EXPIRED` o `ERROR` se reutiliza
+
+---
+
 ## Historial de tareas
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-15 | T-0045 | Imagen recortada en la propuesta | `13-preparar-imagen.json` (13 nodos): descarga la foto de Telegram en el nodo (el token no sale de él) y la sube a Cloudinary con Basic auth como data URI, con transformación al subir (recorte al centro a 4:5 o 1,91:1 solo si sale de ese rango, JPEG, 1.440 px como máximo, transparencia en blanco) y `public_id` = `<carpeta>/<id de la pieza>`. Guarda `processed_urls.instagram` (sin migración) y el paso `prepare_image`. WF20 lo llama antes de WF10 (`cloudinary_http` es diferido, como Gemini); WF32 envía la imagen recortada; WF31 la borra al descartar (`destroy` con `invalidate`, fallo a `error_log` `cloudinary_destroy`). `SGCD_CLOUDINARY_FOLDER` (`sgcd-dev` en dev). `prueba-imagen-recortada-t0045.py` por el router de dev: todo bien con 6 casos (JPG vertical → 4:5, PNG horizontal → 1,91:1, WebP y PNG transparente cuadradas, JPG 4:5 y PNG 5:4 sin recorte), regenerar sin volver a subir y descartar con 404 en Cloudinary. Ejecuciones de WF13 sin token ni bytes de la imagen. Datos y carpetas de prueba borrados. **Sin desplegar a producción.** |
 | 2026-12-15 | T-0044 | Captions en texto plano en toda la cadena | WF11 ya no pide «Le Tiende» en negrita; WF12 quita `**` y `__` (arreglo `formato`) y solo exige la mención; el router ignora las `entities` de Telegram; WF31 guarda la edición sin marcas; WF32 muestra el caption sin formato, también los guardados antes con marcas. Por el router de dev: `prueba-objeciones-t0039.py` 16 de 16 (casos de edición actualizados y uno nuevo con marcas a mano) y `prueba-texto-plano-t0044.py` 12 de 12 con Gemini real (libro, vinilo y teatro sin marcas y con la mención). Manual, comandos y flujo de revisión actualizados. Datos de prueba borrados. **Sin desplegar a producción.** |
 | 2026-12-15 | T-0043 | Verificación en vivo antes de la Fase 5 y CSP obligatoria | `live` autorizado (2026-12-08): 6 cumplen, LIVE-02 fallaba (CSP solo en modo de reporte); `report` con 0 fallas. Job `purge-personal-data` `succeeded` el 2026-12-08. CSP obligatoria con la política de n8n (`N8N_CONTENT_SECURITY_POLICY`), probada en dev con Chrome (0 violaciones) y desplegada en producción el 2026-12-15 (respaldo previo, 11 de 15 workflows activos, el usuario abrió los nodos Code de WF00 y WF31). `live` posterior: LIVE-02 en revisión por falta de `frame-ancestors`; añadida `frame-ancestors 'self'` (política escrita completa, probada en dev), pendiente de desplegar. Faceta `ai-agents` sin reactivar: la Fase 5 no añade agentes. |
 | 2026-12-15 | T-0042 | Permisos vigentes de la API de Instagram y diseño de la Fase 5 | Diseño en `docs/fase5-diseno-instagram.md`, con fuente por dato. La consola de Meta solo ofrece **Unified login** (no Instagram Login): app «Le Tiende - SGCD» del portafolio comercial, host `graph.facebook.com`, token de usuario del sistema **sin vencimiento** (`debug_token`), `appsecret_proof` obligatorio, límite de **100** publicaciones/día (0 usado). Cuenta `letiende_parkway` (`17841400295373580`); el token también ve `bar23.co` (uso posible en el ciclo) y trae `instagram_manage_messages` fijo: riesgo aceptado. Decisiones: sin negrita ni cursiva en todo el sistema; recorte al centro visible en la propuesta (Cloudinary en WF20). Fase 5 partida en 7 tareas; la 1 (app y token) hecha. |

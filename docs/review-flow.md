@@ -23,7 +23,7 @@ Solo los usuarios de `TELEGRAM_ALLOWED_USER_IDS`. Las acciones de cualquier otra
 | 🔄 **Regenerar** | `ready_for_review`, `error` | Vuelve a generar el texto con IA. |
 | 💬 **Objetar** | `ready_for_review` | El bot pide el texto de la objeción. La objeción queda abierta **desde que se pulsa el botón**, no desde que se escribe el texto. |
 | ✔️ **Resolver objeción** | `ready_for_review` | Cierra la objeción abierta. Si no hay ninguna, responde que no hay objeciones abiertas. |
-| ❌ **Descartar** | `ready_for_review`, `error`, `stalled`, `approved` | Pasa a `discarded`. Una pieza ya aprobada también se puede descartar. |
+| ❌ **Descartar** | `ready_for_review`, `error`, `stalled`, `approved` | Pasa a `discarded` y borra la imagen recortada de Cloudinary (`processed_urls` queda vacío; si el borrado falla, `error_log` `cloudinary_destroy`). Una pieza ya aprobada también se puede descartar. |
 | 🔓 **Reabrir** | `stalled` | Devuelve la pieza a `ready_for_review` y reenvía la propuesta, con lo que se reinician los plazos. |
 
 ### Reglas que conviene conocer
