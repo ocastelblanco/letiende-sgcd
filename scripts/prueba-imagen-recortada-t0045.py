@@ -11,7 +11,8 @@ para que Telegram no las convierta, y las manda al router. Comprueba:
 Siempre borra lo que crea, también en Cloudinary. Llegan propuestas de prueba al chat (se borran al final).
 Los secretos se leen de credentials.env; nunca se pasan como argumento ni se imprimen.
 
-Uso: python3 scripts/prueba-imagen-recortada-t0045.py [URL_DEL_ROUTER]
+Uso: python3 scripts/prueba-imagen-recortada-t0045.py [URL_DEL_ROUTER] [CARPETA_CLOUDINARY]
+(sin argumentos: router de dev y carpeta sgcd-dev; en producción, la carpeta es sgcd)
 """
 import base64, json, os, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 
@@ -24,6 +25,7 @@ for linea in open('credentials.env'):
         os.environ.setdefault(k, v.strip().strip('"\''))
 
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:5678/webhook/sgcd-telegram'
+CARPETA = sys.argv[2] if len(sys.argv) > 2 else 'sgcd-dev'
 SECRETO = os.environ['TELEGRAM_WEBHOOK_SECRET']
 ADMIN = int(os.environ['TELEGRAM_ADMIN_CHAT_ID'])
 ACTOR = int(os.environ['TELEGRAM_ALLOWED_USER_IDS'].split(',')[0])
@@ -125,7 +127,7 @@ try:
         chequea(f'{nombre}: paso prepare_image', ('prepare_image', 'succeeded') in pasos)
         w, h = img.get('width') or 0, img.get('height') or 1
         chequea(f'{nombre}: {w}×{h}, relación {w / h:.3f} (esperada {esperada})', abs(w / h - esperada) < 0.01 and max(w, h) <= 1440 and min(w, h) >= 320)
-        chequea(f'{nombre}: public_id de la carpeta de dev', img.get('public_id') == f'sgcd-dev/{item}', str(img.get('public_id')))
+        chequea(f'{nombre}: public_id en la carpeta esperada', img.get('public_id') == f'{CARPETA}/{item}', str(img.get('public_id')))
         # La URL pública sirve un JPEG del tamaño registrado
         bajada = os.path.join(tmp, f'out-{i}.jpg')
         subprocess.run(['curl', '-s', '-o', bajada, img.get('url', 'https://invalid.invalid')])
