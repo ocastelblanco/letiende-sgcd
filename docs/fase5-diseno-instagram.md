@@ -67,8 +67,8 @@ La imagen ya está en Cloudinary, recortada, desde la propuesta (§5.2).
 | # | Tarea | Salida |
 |---|---|---|
 | 1 | **Meta:** app, configuración Unified login, token del usuario del sistema | ✅ **Hecha el 2026-12-15.** `debug_token` válido y sin vencimiento; cuenta `letiende_parkway`; límite de 100 al día, 0 usado |
-| 2 | **Texto plano:** quitar negrita y cursiva de WF12, el router y WF32, y de los documentos del equipo (§5.1) | Una edición con negrita en Telegram se guarda y se ve sin formato |
-| 3 | **Imagen recortada en la propuesta:** WF20 sube a Cloudinary (JPEG, ≤ 1.440 px, recorte al centro a 4:5 o 1,91:1) y WF32 envía esa imagen; descartar la borra (§5.2) | Llega recortada a la propuesta una imagen de cada caso: JPG, PNG, WebP, vertical, horizontal y cuadrada |
+| 2 | **Texto plano:** quitar negrita y cursiva de WF12, el router y WF32, y de los documentos del equipo (§5.1) | ✅ **Hecha el 2026-12-15 (T-0044)**, en producción: 12 de 12 por el router de producción |
+| 3 | **Imagen recortada en la propuesta:** WF20 sube a Cloudinary (JPEG, ≤ 1.440 px, recorte al centro a 4:5 o 1,91:1) y WF32 envía esa imagen; descartar la borra (§5.2) | ✅ **Hecha en dev el 2026-12-15 (T-0045):** WF13 «Preparar imagen» y `processed_urls.instagram`; 6 de 6 casos, regenerar sin volver a subir y descartar borra |
 | 4 | **Publicar:** credencial Custom Auth, contenedor → estado → `media_publish`, `instagram_post_id`, aviso al grupo; idempotente | Una publicación real en `letiende_parkway`, con tu visto bueno |
 | 5 | **Errores y reintentos:** `401`, `ERROR`, `EXPIRED`, límite diario; reintento con espera | Cada fallo queda en `error_log` con alerta; ninguno silencioso |
 | 6 | **Token revocado:** chequeo diario de `debug_token` (o de una lectura barata) con alerta si deja de ser válido. Reemplaza al refresco, que ya no hace falta | Alerta probada con un token inválido |

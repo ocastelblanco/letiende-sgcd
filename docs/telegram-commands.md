@@ -39,7 +39,7 @@ Solo se atienden los chats autorizados; en cualquier otro chat el bot no hace na
 
 ## 2. La propuesta de revisión
 
-Cuando la pieza está lista, el bot publica en el grupo la imagen con el caption de Instagram y sus hashtags, bajo el título «📋 Nuevo contenido para revisar». Si el caption no cabe en el pie de foto (1.024 caracteres visibles), el bot manda el texto completo en un segundo mensaje.
+Cuando la pieza está lista, el bot publica en el grupo la imagen **ya recortada como se publicará en Instagram** (JPEG, entre 4:5 y 1,91:1; si la foto es más alta o más ancha se recorta al centro) con el caption de Instagram y sus hashtags, bajo el título «📋 Nuevo contenido para revisar». Si el caption no cabe en el pie de foto (1.024 caracteres visibles), el bot manda el texto completo en un segundo mensaje.
 
 Hoy solo se genera el caption de **Instagram**. Los de YouTube y TikTok están suspendidos y vuelven con el video.
 
@@ -64,7 +64,7 @@ Los botones son:
 | 🔄 **Regenerar** | Pide a la IA una versión nueva y reenvía la propuesta | La nueva propuesta, con botones nuevos |
 | 💬 **Objetar** | Abre una objeción y pide su texto | «💬 Escribe tu objeción respondiendo a este mensaje.» |
 | ✔️ **Resolver objeción** | Cierra la objeción abierta | «✔️ Objeción resuelta por … Ya se puede aprobar.» |
-| ❌ **Descartar** | La pieza pasa a `discarded`, también si ya estaba aprobada | «❌ Contenido descartado.» |
+| ❌ **Descartar** | La pieza pasa a `discarded`, también si ya estaba aprobada, y se borra su imagen recortada de Cloudinary | «❌ Contenido descartado.» (si el borrado falla, lo dice y queda en `error_log`) |
 
 ### Cómo editar
 

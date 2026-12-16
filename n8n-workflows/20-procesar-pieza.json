@@ -754,7 +754,7 @@
         600
       ],
       "parameters": {
-        "jsCode": "// Unifica cualquier fallo del encadenado. Un fallo de Gemini que persiste se reintenta luego (WF21); el resto deja el item en 'error'\nconst raw = $input.first().json;\n// Desde una rama de error, first() sin argumentos lee la salida 1 del nodo: hay que pedir la salida 0\nconst entrada = $('Entrada').first(0, 0)?.json ?? {};\nconst itemId = /^[0-9a-f-]{36}$/i.test(String(entrada.content_item_id ?? '')) ? String(entrada.content_item_id).toLowerCase() : null;\nconst mask = (s) => String(s).replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***');\n\nlet error_type, message, needsLog, captions = null;\nif (raw.ok === false) {\n  // Falla reportada por un subworkflow: él ya dejó fila en pipeline_steps, error_log y aviso\n  error_type = raw.error_type ?? 'execution_error';\n  message = raw.error_message ?? 'Error sin mensaje';\n  needsLog = false;\n} else if (raw.ok === true && raw.valid === false) {\n  error_type = 'validation_failed';\n  message = `Captions con violaciones tras un reintento: ${(raw.violations ?? []).map((v) => v.detail).join('; ')}`;\n  needsLog = true;\n  captions = raw.captions ?? null;\n} else {\n  // Excepción de un nodo propio (Supabase, entrada)\n  message = mask(raw.error?.message ?? raw.error ?? raw.message ?? 'Error sin mensaje');\n  error_type = (message.match(/^([a-z_]+):/) ?? [])[1] ?? 'execution_error';\n  needsLog = true;\n}\nmessage = mask(message).slice(0, 2000);\nconst deferred = ['gemini_http', 'waiting_quota'].includes(error_type);\n// Diferido: el item sigue en 'processing' y WF21 lo retoma. Los demás van a 'error' con los captions que haya\n// Solo Instagram mientras se procesan imágenes (YouTube y TikTok vuelven con el video, Fase 6)\nconst item_patch = deferred ? { status: 'processing' } : { status: 'error', ...(captions ? {\n  caption_instagram: captions.caption_instagram, hashtags_instagram: captions.hashtags_instagram } : {}) };\n\nreturn [{ json: {\n  needs_log: needsLog,\n  item_id: itemId ?? '00000000-0000-0000-0000-000000000000', // UUID nulo: el PATCH no encuentra filas\n  item_patch,\n  error_log_row: { workflow: '20-procesar-pieza', content_item_id: itemId, error_type, error_message: message,\n    stack_trace: JSON.stringify({ execution_id: $execution.id }).slice(0, 8000) },\n  telegram_text: `⚠️ 20 - Procesar pieza (${error_type})\\nItem: ${itemId ?? 'sin id válido'}\\nEjecución: ${$execution.id}\\n\\n${message.slice(0, 500)}`,\n  result: { ok: false, content_item_id: itemId, status: deferred ? 'deferred' : 'failed', error_type, error_message: message, deferred },\n} }];\n"
+        "jsCode": "// Unifica cualquier fallo del encadenado. Un fallo de Gemini que persiste se reintenta luego (WF21); el resto deja el item en 'error'\nconst raw = $input.first().json;\n// Desde una rama de error, first() sin argumentos lee la salida 1 del nodo: hay que pedir la salida 0\nconst entrada = $('Entrada').first(0, 0)?.json ?? {};\nconst itemId = /^[0-9a-f-]{36}$/i.test(String(entrada.content_item_id ?? '')) ? String(entrada.content_item_id).toLowerCase() : null;\nconst mask = (s) => String(s).replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***');\n\nlet error_type, message, needsLog, captions = null;\nif (raw.ok === false) {\n  // Falla reportada por un subworkflow: él ya dejó fila en pipeline_steps, error_log y aviso\n  error_type = raw.error_type ?? 'execution_error';\n  message = raw.error_message ?? 'Error sin mensaje';\n  needsLog = false;\n} else if (raw.ok === true && raw.valid === false) {\n  error_type = 'validation_failed';\n  message = `Captions con violaciones tras un reintento: ${(raw.violations ?? []).map((v) => v.detail).join('; ')}`;\n  needsLog = true;\n  captions = raw.captions ?? null;\n} else {\n  // Excepción de un nodo propio (Supabase, entrada)\n  message = mask(raw.error?.message ?? raw.error ?? raw.message ?? 'Error sin mensaje');\n  error_type = (message.match(/^([a-z_]+):/) ?? [])[1] ?? 'execution_error';\n  needsLog = true;\n}\nmessage = mask(message).slice(0, 2000);\n// cloudinary_http (429, 5xx o red) también es pasajero: lo reintenta WF21 igual que Gemini (T-0045)\nconst deferred = ['gemini_http', 'waiting_quota', 'cloudinary_http'].includes(error_type);\n// Diferido: el item sigue en 'processing' y WF21 lo retoma. Los demás van a 'error' con los captions que haya\n// Solo Instagram mientras se procesan imágenes (YouTube y TikTok vuelven con el video, Fase 6)\nconst item_patch = deferred ? { status: 'processing' } : { status: 'error', ...(captions ? {\n  caption_instagram: captions.caption_instagram, hashtags_instagram: captions.hashtags_instagram } : {}) };\n\nreturn [{ json: {\n  needs_log: needsLog,\n  item_id: itemId ?? '00000000-0000-0000-0000-000000000000', // UUID nulo: el PATCH no encuentra filas\n  item_patch,\n  error_log_row: { workflow: '20-procesar-pieza', content_item_id: itemId, error_type, error_message: message,\n    stack_trace: JSON.stringify({ execution_id: $execution.id }).slice(0, 8000) },\n  telegram_text: `⚠️ 20 - Procesar pieza (${error_type})\\nItem: ${itemId ?? 'sin id válido'}\\nEjecución: ${$execution.id}\\n\\n${message.slice(0, 500)}`,\n  result: { ok: false, content_item_id: itemId, status: deferred ? 'deferred' : 'failed', error_type, error_message: message, deferred },\n} }];\n"
       }
     },
     {
@@ -960,6 +960,93 @@
           "waitForSubWorkflow": true
         }
       }
+    },
+    {
+      "id": "c3a1e0b2-0020-4d2b-8f13-000000000101",
+      "name": "Preparar imagen",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        850,
+        100
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "4gGIkLDzh83ePOO8"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_item_id": "={{ $('Validar entrada').first().json.content_item_id }}",
+            "image_url": "={{ $('Validar entrada').first().json.image_url }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_item_id",
+              "displayName": "content_item_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "image_url",
+              "displayName": "image_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0020-4d2b-8f13-000000000102",
+      "name": "¿Imagen ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
     }
   ],
   "connections": {
@@ -996,7 +1083,7 @@
       "main": [
         [
           {
-            "node": "Extraer visual",
+            "node": "Preparar imagen",
             "type": "main",
             "index": 0
           }
@@ -1311,6 +1398,42 @@
         [
           {
             "node": "Devolver resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar imagen": {
+      "main": [
+        [
+          {
+            "node": "¿Imagen ok?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Imagen ok?": {
+      "main": [
+        [
+          {
+            "node": "Extraer visual",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
             "type": "main",
             "index": 0
           }

@@ -339,7 +339,14 @@ bash scripts/deploy-lambda.sh
 
 ## 10. Cloudinary — Convenciones de URL
 
-Un activo subido una vez genera todas las variantes por transformación de URL (sin subir múltiples veces):
+**Vigente desde la Fase 5 (T-0045).** «13 - Preparar imagen» (WF13, lo llama WF20 antes de la extracción) descarga la foto de Telegram y la sube con una transformación al subir, así que Cloudinary guarda solo el resultado, nunca la original:
+
+- `if_ar_lt_0.8/c_fill,ar_4:5,g_center/if_end/if_ar_gt_1.91/c_fill,ar_1.91,g_center/if_end/c_limit,w_1440,h_1440/b_white,c_pad,w_1.0/q_auto`, con `format=jpg`: si es más alta que 4:5 se recorta al centro a 4:5; si es más ancha que 1,91:1, a 1,91:1; el resto no se recorta. Lado mayor de 1.440 px como máximo, y lo transparente queda en blanco.
+- `public_id` = `<SGCD_CLOUDINARY_FOLDER>/<content_item_id>` (`sgcd` en producción, `sgcd-dev` en dev), con `overwrite`: un reintento sobrescribe y no deja huérfanas.
+- Basic auth (`CLOUDINARY_API_KEY:CLOUDINARY_API_SECRET`) y el archivo como data URI: a Cloudinary no le llega la URL de Telegram con el token (BASE-25).
+- La URL, el `public_id`, el tamaño y la versión quedan en `content_items.processed_urls.instagram`. WF32 manda esa imagen en la propuesta, regenerar no la vuelve a subir y descartar (WF31) la borra con `destroy` e `invalidate=true`.
+
+La tabla siguiente es del diseño original (transformaciones por URL); no la usa el flujo actual.
 
 | Destino | Transformación URL |
 |---|---|

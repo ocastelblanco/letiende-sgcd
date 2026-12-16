@@ -1,0 +1,478 @@
+{
+  "name": "13 - Preparar imagen",
+  "nodes": [
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000001",
+      "name": "Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "content_item_id",
+              "type": "string"
+            },
+            {
+              "name": "image_url",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000002",
+      "name": "Validar entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        350,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Valida la entrada. Solo se preparan fotos recibidas por Telegram (referencia telegram:<file_id>, sin el token del bot)\nconst input = $input.first().json;\nconst contentItemId = String(input.content_item_id ?? '').trim().toLowerCase();\nconst imageUrl = String(input.image_url ?? '').trim();\nif (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(contentItemId)) throw new Error('validation: content_item_id no es un UUID');\nif (!/^telegram:[A-Za-z0-9_-]{8,256}$/.test(imageUrl)) throw new Error('validation: image_url no es una referencia telegram:<file_id>');\n// Regenerar o reintentar no vuelve a subir la imagen (diseño de la Fase 5, §5.2): si la pieza ya la tiene, se devuelve la misma\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst [item] = await this.helpers.httpRequest({ method: 'GET', url: `${$env.SUPABASE_URL}/rest/v1/content_items`, json: true, timeout: 30000,\n  headers: { apikey: key, Authorization: `Bearer ${key}` }, qs: { select: 'id,processed_urls', id: `eq.${contentItemId}` } });\nif (!item) throw new Error('validation: el content_item no existe');\nconst image = item.processed_urls?.instagram;\nconst ready = Boolean(image?.url && image?.public_id);\nreturn [{ json: { content_item_id: contentItemId, image_url: imageUrl, started_at: new Date().toISOString(), ready, image: ready ? image : null } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000003",
+      "name": "¿Ya tiene imagen?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000004",
+      "name": "Devolver imagen existente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        850,
+        100
+      ],
+      "parameters": {
+        "jsCode": "// La pieza ya tenía su imagen: se devuelve sin volver a subirla\nconst { content_item_id, image } = $input.first().json;\nreturn [{ json: { ok: true, content_item_id, image, reused: true } }];\n"
+      }
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000005",
+      "name": "Registrar inicio",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        850,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Abre la fila del paso en pipeline_steps ('started'); el intento es el último + 1\nconst { content_item_id, image_url, started_at } = $input.first().json;\nconst base = `${$env.SUPABASE_URL}/rest/v1/pipeline_steps`;\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };\n\nconst previous = await this.helpers.httpRequest({\n  method: 'GET', url: base, headers, json: true,\n  qs: { content_item_id: `eq.${content_item_id}`, step: 'eq.prepare_image', select: 'attempt', order: 'attempt.desc', limit: 1 },\n});\nconst attempt = (previous?.[0]?.attempt ?? 0) + 1;\n\nconst created = await this.helpers.httpRequest({\n  method: 'POST', url: base, json: true,\n  headers: { ...headers, Prefer: 'return=representation' },\n  body: { content_item_id, step: 'prepare_image', attempt, status: 'started', started_at, n8n_execution_id: String($execution.id) },\n});\nconst row = Array.isArray(created) ? created[0] : created;\nif (!row?.id) throw new Error('supabase: pipeline_steps no devolvió el id de la fila');\n\nreturn [{ json: { content_item_id, image_url, started_at, step_id: row.id, attempt } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000006",
+      "name": "Subir a Cloudinary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Descarga la foto de Telegram y la sube a Cloudinary ya lista para Instagram: JPEG de 1.440 px como máximo, con recorte al centro\n// solo si sale de 4:5 a 1,91:1 (diseño de la Fase 5, §5.2). La URL de Telegram lleva el token del bot: se arma aquí dentro y no sale\n// de este nodo, y a Cloudinary se le mandan los bytes, no la URL (BASE-25). El public_id es el id de la pieza: un reintento sobrescribe\nconst { content_item_id, image_url: ref, step_id } = $('Registrar inicio').first().json;\nconst fail = (msg) => { throw new Error(msg); };\nconst call = async (stage, options) => {\n  try {\n    return await this.helpers.httpRequest({ timeout: 60000, ignoreHttpStatusErrors: true, returnFullResponse: true, disableFollowRedirect: true, ...options });\n  } catch (e) {\n    return fail(`${stage}: la petición falló (${e.code ?? 'sin código'})`); // sin e.message: puede traer la URL con el token\n  }\n};\n\nconst fileId = ref.slice('telegram:'.length);\nconst meta = await call('download', { method: 'GET', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/getFile`, qs: { file_id: fileId }, json: true });\nconst filePath = String(meta.body?.result?.file_path ?? '');\nif (!meta.body?.ok || !/^[A-Za-z0-9_\\/.-]+$/.test(filePath) || filePath.includes('..')) fail(`download: Telegram no devolvió la ruta del archivo (${meta.body?.error_code ?? meta.statusCode})`);\nconst res = await call('download', { method: 'GET', url: `https://api.telegram.org/file/bot${$env.TELEGRAM_BOT_TOKEN}/${filePath}`, encoding: 'arraybuffer' });\nif (res.statusCode !== 200) fail(`download: la descarga respondió ${res.statusCode}`);\nconst buffer = Buffer.from(res.body);\nif (buffer.length === 0 || buffer.length > 20 * 1024 * 1024) fail(`download: tamaño fuera de rango (${buffer.length} bytes)`);\n// El tipo sale de los bytes, no de la extensión ni de la cabecera\nconst ascii = (start, end) => buffer.subarray(start, end).toString('latin1');\nlet mime = null;\nif (buffer[0] === 0x89 && ascii(1, 4) === 'PNG') mime = 'image/png';\nelse if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) mime = 'image/jpeg';\nelse if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') mime = 'image/webp';\nif (!mime) fail('download: el archivo no es una imagen PNG, JPEG ni WebP');\n\nconst cloud = String($env.CLOUDINARY_CLOUD_NAME ?? '');\nconst folder = String($env.SGCD_CLOUDINARY_FOLDER || 'sgcd');\nif (!/^[a-z0-9_-]{1,40}$/.test(cloud) || !/^[a-z0-9_-]{1,40}$/.test(folder)) fail('validation: CLOUDINARY_CLOUD_NAME o SGCD_CLOUDINARY_FOLDER con formato inválido');\n// Transformación al subir (se guarda solo el resultado). Más alta que 4:5 → 4:5; más ancha que 1,91:1 → 1,91:1; el resto no se recorta.\n// Lo transparente de un PNG queda en blanco. Probado el 2026-12-15 con 6 casos (vertical, horizontal, cuadrada, transparente, WebP y en rango)\nconst TRANSFORMATION = 'if_ar_lt_0.8/c_fill,ar_4:5,g_center/if_end/if_ar_gt_1.91/c_fill,ar_1.91,g_center/if_end/c_limit,w_1440,h_1440/b_white,c_pad,w_1.0/q_auto';\nconst fields = { file: `data:${mime};base64,${buffer.toString('base64')}`, folder, public_id: content_item_id, overwrite: 'true', invalidate: 'true', format: 'jpg', transformation: TRANSFORMATION };\nconst body = Object.entries(fields).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');\nconst up = await call('cloudinary_http', { method: 'POST', url: `https://api.cloudinary.com/v1_1/${cloud}/image/upload`, body,\n  auth: { username: $env.CLOUDINARY_API_KEY, password: $env.CLOUDINARY_API_SECRET }, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, json: false });\nlet r = up.body;\ntry { r = typeof r === 'string' ? JSON.parse(r) : r; } catch (e) { r = null; }\n// 429 y 5xx son pasajeros: WF20 deja la pieza en processing y WF21 la reintenta. Un 4xx no se arregla reintentando\nif (up.statusCode === 429 || up.statusCode >= 500) fail(`cloudinary_http: Cloudinary respondió ${up.statusCode}`);\nif (up.statusCode !== 200 || !r) fail(`cloudinary_rejected: Cloudinary respondió ${up.statusCode} (${String(r?.error?.message ?? 'sin detalle').slice(0, 200)})`);\n\n// Se comprueba lo que exige Instagram en vez de confiar en la transformación\nconst ratio = r.width / r.height;\nconst expectedId = `${folder}/${content_item_id}`;\nif (r.public_id !== expectedId || !String(r.secure_url ?? '').startsWith(`https://res.cloudinary.com/${cloud}/image/upload/`)) fail('cloudinary_rejected: la respuesta no corresponde a la imagen subida');\nif (r.format !== 'jpg' || !(ratio >= 0.795 && ratio <= 1.915) || Math.max(r.width, r.height) > 1440 || Math.min(r.width, r.height) < 320) {\n  fail(`cloudinary_rejected: la imagen no cumple lo de Instagram (${r.format}, ${r.width}×${r.height})`);\n}\nconst image = { url: r.secure_url, public_id: r.public_id, width: r.width, height: r.height, bytes: r.bytes, version: r.version, source_mime: mime, prepared_at: new Date().toISOString() };\nreturn [{ json: { content_item_id, step_id, image } }];\n"
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000007",
+      "name": "Guardar imagen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1350,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Guarda la imagen en processed_urls.instagram y cierra el paso. Si este nodo falla, la imagen queda en Cloudinary con el id de la pieza\n// y el reintento la sobrescribe: no quedan huérfanas\nconst { content_item_id, step_id, image } = $input.first().json;\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' };\nconst base = `${$env.SUPABASE_URL}/rest/v1`;\ntry {\n  await this.helpers.httpRequest({ method: 'PATCH', url: `${base}/content_items?id=eq.${content_item_id}`, headers, json: true, timeout: 30000, body: { processed_urls: { instagram: image } } });\n  await this.helpers.httpRequest({ method: 'PATCH', url: `${base}/pipeline_steps?id=eq.${step_id}`, headers, json: true, timeout: 30000, body: { status: 'succeeded', finished_at: new Date().toISOString() } });\n} catch (e) {\n  throw new Error(`supabase: no pude guardar la imagen (${e.httpCode ?? e.code ?? 'sin código'})`);\n}\nreturn [{ json: { ok: true, content_item_id, image, reused: false } }];\n"
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000008",
+      "name": "Preparar error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        600
+      ],
+      "parameters": {
+        "jsCode": "// Normaliza el fallo de cualquier nodo para pipeline_steps, error_log y Telegram\nconst raw = $input.first().json;\nconst message = String(raw.error?.message ?? raw.error ?? raw.message ?? 'Error sin mensaje')\n  // Nunca registrar el token del bot que va en las URLs de archivos de Telegram\n  .replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***')\n  .slice(0, 2000);\nconst prefix = (message.match(/^([a-z_]+):/) ?? [])[1];\n// Sin prefijo propio (p. ej. un 404 del nodo HTTP), la etapa es el último nodo que llegó a ejecutarse\nconst stages = [['Validar entrada', 'supabase'], ['Registrar inicio', 'supabase'], ['Subir a Cloudinary', 'cloudinary_http'], ['Guardar imagen', 'supabase']];\nconst stage = stages.filter(([node]) => $(node).isExecuted).pop()?.[1];\nconst error_type = prefix ?? stage ?? 'execution_error';\n\n// Desde una rama de error, first() sin argumentos lee la salida 1 (error) del nodo: hay que pedir la salida 0\nconst input = $('Entrada').first(0, 0)?.json ?? {};\n// Si 'Registrar inicio' no corrió o falló, no hay fila abierta en pipeline_steps\nconst step = $('Registrar inicio').isExecuted ? ($('Registrar inicio').first(0, 0)?.json ?? null) : null;\nconst contentItemId = /^[0-9a-f-]{36}$/i.test(String(input.content_item_id ?? '')) ? String(input.content_item_id).toLowerCase() : null;\nconst status = error_type === 'waiting_quota' ? 'waiting_quota' : 'failed';\n\nreturn [{ json: {\n  has_step: Boolean(step?.step_id),\n  step_id: step?.step_id ?? null,\n  step_patch: { status, finished_at: new Date().toISOString(), error_type, error_message: message },\n  error_log_row: {\n    workflow: '13-preparar-imagen', content_item_id: contentItemId, error_type, error_message: message,\n    stack_trace: JSON.stringify({ execution_id: $execution.id, error: raw.error ?? raw }).replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***').slice(0, 8000),\n  },\n  telegram_text: `⚠️ 13 - Preparar imagen (${error_type})\\nItem: ${contentItemId ?? 'sin id válido'}\\nEjecución: ${$execution.id}\\n\\n${message.slice(0, 500)}`,\n  result: { ok: false, content_item_id: contentItemId, status, error_type, error_message: message },\n} }];\n"
+      }
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000009",
+      "name": "¿Hay paso abierto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        850,
+        600
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.has_step }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000010",
+      "name": "Cerrar paso fallido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        500
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/pipeline_steps?id=eq.{{ $json.step_id }}",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.step_patch) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000011",
+      "name": "Registrar en error_log",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1350,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUPABASE_URL }}/rest/v1/error_log",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.SUPABASE_SERVICE_ROLE_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Preparar error').first().json.error_log_row) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000012",
+      "name": "Avisar a Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        600
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_ADMIN_CHAT_ID, text: $('Preparar error').first().json.telegram_text }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c3a1e0b2-0013-4d2b-8f13-000000000013",
+      "name": "Devolver error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1850,
+        600
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ JSON.stringify($('Preparar error').first().json.result) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "Validar entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar entrada": {
+      "main": [
+        [
+          {
+            "node": "¿Ya tiene imagen?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya tiene imagen?": {
+      "main": [
+        [
+          {
+            "node": "Devolver imagen existente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar inicio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar inicio": {
+      "main": [
+        [
+          {
+            "node": "Subir a Cloudinary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Subir a Cloudinary": {
+      "main": [
+        [
+          {
+            "node": "Guardar imagen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar imagen": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Preparar error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar error": {
+      "main": [
+        [
+          {
+            "node": "¿Hay paso abierto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay paso abierto?": {
+      "main": [
+        [
+          {
+            "node": "Cerrar paso fallido",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar en error_log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cerrar paso fallido": {
+      "main": [
+        [
+          {
+            "node": "Registrar en error_log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar en error_log": {
+      "main": [
+        [
+          {
+            "node": "Avisar a Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar a Telegram": {
+      "main": [
+        [
+          {
+            "node": "Devolver error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

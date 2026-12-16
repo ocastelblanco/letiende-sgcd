@@ -12,7 +12,7 @@ Alguien manda una imagen al grupo, el bot prepara un texto para Instagram y **t�
    - `Libro: Título, Autor`
    - `Evento: nombre, fecha y lugar`
    - `Café: nombre de la bebida` · `Vinilo: disco y artista`
-2. El bot responde «✅ Recibí tu imagen…». En menos de un minuto llega la **propuesta**: la imagen, el texto para Instagram, los hashtags y los botones.
+2. El bot responde «✅ Recibí tu imagen…». En menos de un minuto llega la **propuesta**: la imagen, el texto para Instagram, los hashtags y los botones. La imagen ya viene **recortada como se publicará**: si la foto es muy alta o muy ancha para Instagram, se recorta al centro. Si el recorte daña la foto, descártala y mándala de nuevo encuadrada.
 
 La imagen debe ser JPG, PNG o WebP de hasta 20 MB. Los videos todavía no se procesan.
 
