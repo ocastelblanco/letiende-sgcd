@@ -2,36 +2,13 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0045** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0046** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
 ---
 
-## Tarea 1 — T-0044 — [FASE 5]: Captions en texto plano en toda la cadena
-
-**Origen:** `docs/fase5-diseno-instagram.md` §5.1 (tarea 2 del diseño). Instagram no tiene negrita ni cursiva y lo que el equipo revisa debe ser lo que se publica.
-
-**Archivos:**
-- `n8n-workflows/12-validar-captions.json` (deja de poner «Le Tiende» en negrita; solo exige la mención)
-- `n8n-workflows/00-router-telegram.json` (deja de convertir `entities` a `**…**` y `__…__`)
-- `n8n-workflows/32-enviar-revision.json` (deja de pintar formato)
-- `docs/manual-revision.md`, `docs/telegram-commands.md`, `docs/review-flow.md`
-
-**Qué hacer:**
-1. Cambiar los tres workflows en dev con `n8n-mcp` y validarlos (`runtime` sin errores).
-2. Prueba por el router de dev: pieza nueva sin `**`; edición con negrita y cursiva en Telegram → se guarda texto plano y la propuesta se ve sin formato.
-3. Actualizar los tres documentos del equipo.
-4. Producción solo con autorización explícita.
-
-**Definition of done:**
-- [ ] WF12, router y WF32 sin formato, validados en dev
-- [ ] Prueba de punta a punta en dev con datos borrados
-- [ ] Documentos del equipo actualizados
-
----
-
-## Tarea 2 — T-0045 — [FASE 5]: Imagen recortada en la propuesta
+## Tarea 1 — T-0045 — [FASE 5]: Imagen recortada en la propuesta
 
 **Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 3 del diseño) y §5.2. Instagram solo acepta JPEG con relación de 4:5 a 1,91:1, y el equipo debe aprobar la imagen tal como se publicará.
 
@@ -54,10 +31,34 @@
 
 ---
 
+## Tarea 2 — T-0046 — [FASE 5]: Publicar en Instagram al aprobar
+
+**Origen:** `docs/fase5-diseno-instagram.md` §3 y §4 (tarea 4 del diseño). Depende de T-0045: publica la imagen recortada de Cloudinary.
+
+**Archivos:**
+- `n8n-workflows/40-publicar-instagram.json` (nuevo: contenedor → estado → `media_publish`)
+- `n8n-workflows/31-atender-revision.json` (aprobar llama a WF40)
+- Credencial «Custom Auth» de n8n con `Authorization` y `appsecret_proof` (sin secretos en el JSON)
+- `docs/tech-specs.md`, `docs/telegram-commands.md`
+
+**Qué hacer:**
+1. Comprobar en dev que la credencial Custom Auth manda la cabecera y el `appsecret_proof` (diseño §3).
+2. Construir WF40 en dev: idempotente (no publica dos veces la misma pieza), guarda `instagram_post_id`, quita `**` y `__` de captions viejos y avisa al grupo.
+3. Probar el flujo hasta la creación del contenedor sin publicar; la publicación real solo con el visto bueno del usuario.
+4. Producción solo con autorización explícita.
+
+**Definition of done:**
+- [ ] Credencial Custom Auth comprobada
+- [ ] Una publicación real en `letiende_parkway`, con el visto bueno del usuario
+- [ ] Aprobar dos veces no publica dos veces
+
+---
+
 ## Historial de tareas
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-15 | T-0044 | Captions en texto plano en toda la cadena | WF11 ya no pide «Le Tiende» en negrita; WF12 quita `**` y `__` (arreglo `formato`) y solo exige la mención; el router ignora las `entities` de Telegram; WF31 guarda la edición sin marcas; WF32 muestra el caption sin formato, también los guardados antes con marcas. Por el router de dev: `prueba-objeciones-t0039.py` 16 de 16 (casos de edición actualizados y uno nuevo con marcas a mano) y `prueba-texto-plano-t0044.py` 12 de 12 con Gemini real (libro, vinilo y teatro sin marcas y con la mención). Manual, comandos y flujo de revisión actualizados. Datos de prueba borrados. **Sin desplegar a producción.** |
 | 2026-12-15 | T-0043 | Verificación en vivo antes de la Fase 5 y CSP obligatoria | `live` autorizado (2026-12-08): 6 cumplen, LIVE-02 fallaba (CSP solo en modo de reporte); `report` con 0 fallas. Job `purge-personal-data` `succeeded` el 2026-12-08. CSP obligatoria con la política de n8n (`N8N_CONTENT_SECURITY_POLICY`), probada en dev con Chrome (0 violaciones) y desplegada en producción el 2026-12-15 (respaldo previo, 11 de 15 workflows activos, el usuario abrió los nodos Code de WF00 y WF31). `live` posterior: LIVE-02 en revisión por falta de `frame-ancestors`; añadida `frame-ancestors 'self'` (política escrita completa, probada en dev), pendiente de desplegar. Faceta `ai-agents` sin reactivar: la Fase 5 no añade agentes. |
 | 2026-12-15 | T-0042 | Permisos vigentes de la API de Instagram y diseño de la Fase 5 | Diseño en `docs/fase5-diseno-instagram.md`, con fuente por dato. La consola de Meta solo ofrece **Unified login** (no Instagram Login): app «Le Tiende - SGCD» del portafolio comercial, host `graph.facebook.com`, token de usuario del sistema **sin vencimiento** (`debug_token`), `appsecret_proof` obligatorio, límite de **100** publicaciones/día (0 usado). Cuenta `letiende_parkway` (`17841400295373580`); el token también ve `bar23.co` (uso posible en el ciclo) y trae `instagram_manage_messages` fijo: riesgo aceptado. Decisiones: sin negrita ni cursiva en todo el sistema; recorte al centro visible en la propuesta (Cloudinary en WF20). Fase 5 partida en 7 tareas; la 1 (app y token) hecha. |
 | 2026-12-07 | T-0041 | Salida de la Fase 4: 20 piezas revisadas por el equipo | **Cumplida: 25 piezas con decisión** (23 aprobadas, 2 descartadas), 0 filas de `review_actions` sin actor, 0 `unauthorized_user`. Prueba final en producción (2 eventos, vinilos, café, cóctel, libros): 100 de 100 ejecuciones en `success`, 0 errores en `error_log`, todos los botones sin fallos. `review_summary`: 56,5 % aprobado sin edición, 0,52 ediciones, 0,30 regeneraciones y 0,15 objeciones por pieza. Participación desigual (Oliver 23 de 25 piezas). Manual para el equipo en `docs/manual-revision.md`. Sin problemas de uso reportados. |

@@ -36,7 +36,7 @@ Cualquiera de los tres puede pulsar cualquier botón. No hace falta que otra per
 3. Escribe el caption **completo**, no solo lo que cambia.
 4. El bot contesta «✅ Caption de Instagram actualizado.» y manda la propuesta de nuevo, con botones nuevos.
 
-Puedes usar **negrita** y *cursiva* de Telegram; el bot las conserva. «Le Tiende» siempre queda en negrita. Instagram no muestra negrita ni cursiva de verdad, así que cómo se verán al publicar se decidirá más adelante.
+Escribe en texto plano. Instagram no muestra negrita ni cursiva, así que el bot guarda el texto sin formato aunque se lo des en Telegram. Lo que ves en la propuesta es exactamente lo que se publicará.
 
 Si no quieres cambiar nada, no pulses Editar.
 

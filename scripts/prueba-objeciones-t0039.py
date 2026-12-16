@@ -88,13 +88,17 @@ try:
     chequea('U2 intenta aprobar → bloqueada', boton(U2, f'approve_{item}') == 200 and (w() or True) and estado(item) == 'ready_for_review' and acciones(item)[-1] == ('approve', 'ignored', U2), str(acciones(item)))
     d = sb('GET', f'review_actions?select=detail&content_item_id=eq.{item}&action=eq.approve')[0]['detail']
     chequea('el motivo es «objeción abierta»', d == 'objeción abierta', str(d))
-    chequea('una edición con «Le Tiende» sin negrita queda en negrita', respuesta(U1, item, 'Ya está en Le Tiende.', '✏️ Escribe el nuevo caption') == 200 and (w() or True)
-            and sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'] == 'Ya está en **Le Tiende**.')
+    # Desde T-0044 todo es texto plano (Instagram no tiene negrita ni cursiva)
+    chequea('una edición con «Le Tiende» queda en texto plano', respuesta(U1, item, 'Ya está en Le Tiende.', '✏️ Escribe el nuevo caption') == 200 and (w() or True)
+            and sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'] == 'Ya está en Le Tiende.')
     texto = 'Ya está en negrita y cursiva 😀 aquí.'
-    chequea('una edición con negrita y cursiva de Telegram conserva el formato',
+    chequea('una edición con negrita y cursiva de Telegram se guarda sin formato',
             respuesta(U1, item, texto, '✏️ Escribe el nuevo caption', [{'type': 'bold', 'offset': texto.index('negrita'), 'length': 7},
                                                                         {'type': 'italic', 'offset': texto.index('cursiva'), 'length': 7}]) == 200 and (w() or True)
-            and sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'] == 'Ya está en **negrita** y __cursiva__ 😀 aquí.',
+            and sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'] == texto,
+            sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'])
+    chequea('las marcas ** y __ escritas a mano se quitan', respuesta(U1, item, 'Hoy en **Le Tiende** y __más__.', '✏️ Escribe el nuevo caption') == 200 and (w() or True)
+            and sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'] == 'Hoy en Le Tiende y más.',
             sb('GET', f'content_items?select=caption_instagram&id=eq.{item}')[0]['caption_instagram'])
     chequea('U2 resuelve la objeción', boton(U2, f'resolve_{item}') == 200 and (w() or True) and acciones(item)[-1] == ('resolve', 'applied', U2), str(acciones(item)[-1]))
     chequea('segunda objeción de U2 y nuevo bloqueo', respuesta(U2, item, 'Falta el nombre de la autora', '💬 Escribe tu objeción') == 200 and (w() or True)

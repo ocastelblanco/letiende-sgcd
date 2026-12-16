@@ -106,7 +106,8 @@ export function scoreCaptions(out, piece, rules) {
   const textos = ['caption_instagram', 'caption_tiktok', 'title_youtube', 'caption_youtube'].map((k) => String(o[k] ?? ''));
   c.tuteo = textos.some((t) => VOSEO.test(t)) ? 0 : 1;
   c.emojis = textos.filter((t) => countEmoji(t) <= 3).length / textos.length;
-  c.marca = /\*\*Le Tiende\*\*|\*Le Tiende\*/.test(String(o.caption_instagram ?? '')) ? 1 : 0;
+  // Desde T-0044 el caption es texto plano: basta la mención, y una marca de formato cuenta como fallo
+  c.marca = /Le Tiende/.test(String(o.caption_instagram ?? '')) && !/\*\*|__/.test(String(o.caption_instagram ?? '')) ? 1 : 0;
   c.sin_frases_genericas = textos.some((t) => GENERICAS.test(t)) ? 0 : 1;
   c.geografia = textos.some((t) => /chapinero/i.test(t)) ? 0 : 1;
   // «Parkway» lleva artículo en el texto (solo va sin él como hashtag) y nunca se acompaña de Teusaquillo
