@@ -24,10 +24,12 @@
 3. Probar el flujo hasta la creación del contenedor sin publicar; la publicación real solo con el visto bueno del usuario.
 4. Producción solo con autorización explícita.
 
+**Avance (2026-12-16):** WF40 (21 nodos) y la credencial «Instagram Meta SGCD» construidos y probados en dev en modo de prueba (`scripts/prueba-publicar-t0046.py`, `scripts/prueba-aprobar-t0046.py`); WF31 lo llama al aprobar. Sin publicar nada en Instagram. Falta la publicación real y el despliegue a producción (crear la credencial con `scripts/instagram-credencial.py prod`, `deploy-n8n.sh` y `deploy-workflows.sh`).
+
 **Definition of done:**
-- [ ] Credencial Custom Auth comprobada
+- [x] Credencial Custom Auth comprobada (cabecera y firma aceptadas por Meta; dominio restringido; sin secretos en las ejecuciones)
 - [ ] Una publicación real en `letiende_parkway`, con el visto bueno del usuario
-- [ ] Aprobar dos veces no publica dos veces
+- [x] Aprobar dos veces no publica dos veces (probado con simulacro y por el router)
 
 ---
 

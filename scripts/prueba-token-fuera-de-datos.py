@@ -110,7 +110,7 @@ try:
         primera = espera_propuesta(item)
         chequea('ingesta de punta a punta: ready_for_review con propuesta enviada', bool(primera), str(primera))
         pasos = [(p['step'], p['status']) for p in sb('GET', f'pipeline_steps?select=step,status&content_item_id=eq.{item}&order=started_at,id')]
-        chequea('pasos ingest → review_send con éxito', [p[0] for p in pasos][:5] == ['ingest', 'extract_visual', 'write_captions', 'validate_captions', 'review_send'] and all(p[1] == 'succeeded' for p in pasos), str(pasos))
+        chequea('pasos ingest → review_send con éxito', [p[0] for p in pasos][:6] == ['ingest', 'prepare_image', 'extract_visual', 'write_captions', 'validate_captions', 'review_send'] and all(p[1] == 'succeeded' for p in pasos), str(pasos))
         chequea('la base guarda telegram:<file_id>', sb('GET', f'content_items?select=raw_asset_url&id=eq.{item}')[0]['raw_asset_url'].startswith('telegram:'))
 
         if primera:

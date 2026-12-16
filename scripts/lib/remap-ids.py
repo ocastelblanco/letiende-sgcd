@@ -13,6 +13,10 @@ texto = open(wf_path).read()
 sustitutos = {}
 for archivo, dev_id in mapa['dev'].items():
     sustitutos[dev_id] = mapa['prod'].get(archivo) or f'PENDIENTE:{archivo}'
+# Credenciales de n8n (id-map.json › credenciales): su ID de dev se sustituye por el de producción; si aún no existe allí queda como
+# PENDIENTE:credencial-<nombre> y deploy-workflows.sh se detiene antes de tocar nada
+for clave, dev_id in mapa.get('credenciales', {}).get('dev', {}).items():
+    sustitutos[dev_id] = mapa['credenciales'].get('prod', {}).get(clave) or f'PENDIENTE:credencial-{clave}'
 cambios = 0
 for dev_id, prod_id in sustitutos.items():
     if dev_id in texto:

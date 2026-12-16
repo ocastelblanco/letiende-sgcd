@@ -1,0 +1,788 @@
+{
+  "name": "40 - Publicar en Instagram",
+  "nodes": [
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000001",
+      "name": "Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        100,
+        300
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "content_item_id",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000002",
+      "name": "Preparar publicación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        350,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Valida la pieza y decide: publicar, omitir (ya publicada o en otro estado) o dejarla en cola. No escribe nada.\nconst id = String($input.first().json.content_item_id ?? '').trim().toLowerCase();\nif (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error('validation: content_item_id no es un UUID');\n// La cuenta destino sale de una variable fija, nunca de los datos de la pieza\nconst account = String($env.SGCD_INSTAGRAM_ACCOUNT_ID ?? '');\nif (!/^\\d{10,25}$/.test(account)) throw new Error('validation: SGCD_INSTAGRAM_ACCOUNT_ID no está configurada');\n// Falla cerrado: solo el valor exacto «live» publica; cualquier otro (o ninguno) es una prueba\nconst mode = $env.SGCD_INSTAGRAM_PUBLISH_MODE === 'live' ? 'live' : 'dry_run';\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst sbHeaders = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };\nconst sb = `${$env.SUPABASE_URL}/rest/v1`;\n\nconst get = (path, qs) => this.helpers.httpRequest({ method: 'GET', url: `${sb}/${path}`, headers: sbHeaders, qs, json: true, timeout: 30000 });\nconst [item] = await get('content_items', { select: 'id,status,asset_type,caption_instagram,hashtags_instagram,processed_urls,instagram_post_id', id: `eq.${id}` });\nif (!item) throw new Error('validation: el content_item no existe');\nconst out = { content_item_id: id, account, mode, started_at: new Date().toISOString() };\nconst skip = (reason, extra = {}) => [{ json: { ...out, action: 'skip', reason, ...extra } }];\n// Idempotencia: una pieza con instagram_post_id o ya publicada nunca vuelve a publicarse\nif (item.instagram_post_id || item.status === 'published') return skip('ya publicada', { instagram_post_id: item.instagram_post_id ?? null });\nif (item.status !== 'approved') return skip(`estado «${item.status}»`);\nif (item.asset_type !== 'image') throw new Error('validation: por ahora solo se publican imágenes');\nconst image = String(item.processed_urls?.instagram?.url ?? '');\nif (!image.startsWith(`https://res.cloudinary.com/${$env.CLOUDINARY_CLOUD_NAME}/image/upload/`)) throw new Error('validation: la pieza no tiene la imagen recortada para Instagram');\n// Lo que se publica es lo que el grupo revisó: texto plano (se quitan ** y __ de los captions viejos) y los hashtags al final\nconst text = String(item.caption_instagram ?? '').replace(/\\*\\*|__/g, '').trim();\nif (!text) throw new Error('validation: la pieza no tiene caption');\nconst tags = (Array.isArray(item.hashtags_instagram) ? item.hashtags_instagram : []).map((h) => String(h).trim().replace(/^#+/, '')).filter(Boolean).map((h) => `#${h}`);\nconst caption = tags.length ? `${text}\\n\\n${tags.join(' ')}` : text;\nconst hashtags = (caption.match(/#[\\p{L}\\p{N}_]+/gu) ?? []).length;\nconst mentions = (caption.match(/@[\\w.]+/g) ?? []).length;\nif (caption.length > 2200) throw new Error(`validation: el caption mide ${caption.length} caracteres y Instagram admite 2.200`);\nif (hashtags > 30) throw new Error(`validation: el caption tiene ${hashtags} hashtags y Instagram admite 30`);\nif (mentions > 20) throw new Error(`validation: el caption tiene ${mentions} menciones y Instagram admite 20`);\n// Un solo publicador a la vez: si otra pieza está en publishing (y no lleva más de 10 min), esta queda aprobada en cola\nconst since = new Date(Date.now() - 10 * 60 * 1000).toISOString();\nconst busy = await get('content_items', { select: 'id', status: 'eq.publishing', id: `neq.${id}`, updated_at: `gte.${since}`, limit: '1' });\nif (busy.length) return [{ json: { ...out, action: 'busy', reason: 'hay otra publicación en curso' } }];\n// 30 s entre publicaciones (CLAUDE.md): se espera lo que falte desde la última\nconst [last] = await get('content_items', { select: 'published_at', status: 'eq.published', order: 'published_at.desc', limit: '1' });\nconst elapsed = last?.published_at ? (Date.now() - Date.parse(last.published_at)) / 1000 : 1e9;\nconst wait_s = Math.max(0, Math.min(30, Math.ceil(30 - elapsed)));\nreturn [{ json: { ...out, action: 'publish', image_url: image, caption, wait_s } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000003",
+      "name": "¿Publicar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.action === 'publish' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000004",
+      "name": "Devolver omitido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        850,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\n// La pieza no se publica ahora: ya estaba publicada, cambió de estado, otra ejecución la tomó o hay otra publicación en curso\nconst r = $input.first().json;\nif (r.action === 'busy') {\n  try { await tg('sendMessage', { chat_id: $env.TELEGRAM_APPROVER_CHAT_ID, text: '⏳ Hay otra publicación en curso. Este contenido quedó aprobado y en cola.' }); } catch (e) { /* no bloquea */ }\n}\nreturn [{ json: { ok: true, skipped: true, queued: r.action === 'busy', reason: r.reason ?? null, content_item_id: r.content_item_id ?? null, instagram_post_id: r.instagram_post_id ?? null } }];\n"
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000005",
+      "name": "Reclamar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        850,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Reclama la pieza con un UPDATE condicional (approved → publishing): si dos ejecuciones llegan a la vez, solo una lo consigue\nconst p = $input.first().json;\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst sbHeaders = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };\nconst sb = `${$env.SUPABASE_URL}/rest/v1`;\n\nconst rows = await this.helpers.httpRequest({ method: 'PATCH', url: `${sb}/content_items?id=eq.${p.content_item_id}&status=eq.approved`, headers: sbHeaders, body: { status: 'publishing' }, json: true, timeout: 30000 });\nif (!rows.length) return [{ json: { ...p, claimed: false, action: 'skip', reason: 'otra ejecución ya la tomó' } }];\ntry {\n  const prev = await this.helpers.httpRequest({ method: 'GET', url: `${sb}/pipeline_steps`, headers: sbHeaders, json: true, timeout: 30000,\n    qs: { content_item_id: `eq.${p.content_item_id}`, step: 'eq.publish_instagram', select: 'attempt', order: 'attempt.desc', limit: 1 } });\n  const attempt = (prev?.[0]?.attempt ?? 0) + 1;\n  const created = await this.helpers.httpRequest({ method: 'POST', url: `${sb}/pipeline_steps`, headers: sbHeaders, json: true, timeout: 30000,\n    body: { content_item_id: p.content_item_id, step: 'publish_instagram', attempt, status: 'started', started_at: p.started_at, n8n_execution_id: String($execution.id) } });\n  const row = Array.isArray(created) ? created[0] : created;\n  if (!row?.id) throw new Error('sin id');\n  return [{ json: { ...p, claimed: true, step_id: row.id, attempt } }];\n} catch (e) {\n  // Sin fila de paso no se sigue: se devuelve la pieza a approved para no dejarla atascada en publishing\n  try { await this.helpers.httpRequest({ method: 'PATCH', url: `${sb}/content_items?id=eq.${p.content_item_id}&status=eq.publishing`, headers: sbHeaders, body: { status: 'approved' }, json: true, timeout: 30000 }); } catch (e2) { /* queda en publishing; el aviso del error lo dice */ }\n  throw new Error('supabase: no pude abrir el paso publish_instagram');\n}\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000006",
+      "name": "¿Reclamada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.claimed === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000007",
+      "name": "Esperar turno",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1350,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $('Preparar publicación').first().json.wait_s }}",
+        "unit": "seconds"
+      },
+      "webhookId": "c3a1e0b2-0040-4d2b-8f40-000000000906"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000008",
+      "name": "Crear contenedor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $env.SGCD_INSTAGRAM_ACCOUNT_ID }}/media",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ image_url: $('Preparar publicación').first().json.image_url, caption: $('Preparar publicación').first().json.caption }) }}"
+      },
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "MGbZ9bCmZVVYFTwv",
+          "name": "Instagram Meta SGCD"
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000009",
+      "name": "Evaluar contenedor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1850,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Clasifica la respuesta de error de Meta. El prefijo del mensaje es el error_type que se registra\nconst metaFail = (r, what) => {\n  let b = r.body;\n  if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }\n  const err = b?.error ?? {};\n  const http = Number(r.statusCode);\n  const code = Number(err.code);\n  const sub = Number(err.error_subcode);\n  let type = 'meta_http';\n  if (http === 401 || [10, 102, 190].includes(code) || (code >= 200 && code <= 299)) type = 'meta_auth';\n  else if ([4, 9, 17, 32, 613].includes(code) || sub === 2207042) type = 'meta_limit';\n  else if (http >= 400 && http < 500) type = 'meta_rejected';\n  return new Error(`${type}: ${what} → HTTP ${http}, código ${code || '—'}${sub ? `/${sub}` : ''}: ${String(err.message ?? 'sin detalle').slice(0, 300)} (fbtrace ${String(err.fbtrace_id ?? '—').slice(0, 40)})`);\n};\nconst r = $input.first().json;\nconst id = String(r.body?.id ?? '');\nif (r.statusCode !== 200 || !/^\\d{5,30}$/.test(id)) throw metaFail(r, 'crear el contenedor');\nreturn [{ json: { container_id: id } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000010",
+      "name": "Estado contenedor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2100,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v27.0/{{ $('Evaluar contenedor').first().json.container_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code"
+            }
+          ]
+        }
+      },
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "MGbZ9bCmZVVYFTwv",
+          "name": "Instagram Meta SGCD"
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000011",
+      "name": "Evaluar estado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2350,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Clasifica la respuesta de error de Meta. El prefijo del mensaje es el error_type que se registra\nconst metaFail = (r, what) => {\n  let b = r.body;\n  if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }\n  const err = b?.error ?? {};\n  const http = Number(r.statusCode);\n  const code = Number(err.code);\n  const sub = Number(err.error_subcode);\n  let type = 'meta_http';\n  if (http === 401 || [10, 102, 190].includes(code) || (code >= 200 && code <= 299)) type = 'meta_auth';\n  else if ([4, 9, 17, 32, 613].includes(code) || sub === 2207042) type = 'meta_limit';\n  else if (http >= 400 && http < 500) type = 'meta_rejected';\n  return new Error(`${type}: ${what} → HTTP ${http}, código ${code || '—'}${sub ? `/${sub}` : ''}: ${String(err.message ?? 'sin detalle').slice(0, 300)} (fbtrace ${String(err.fbtrace_id ?? '—').slice(0, 40)})`);\n};\n// Para una imagen el contenedor suele quedar FINISHED en segundos. Se consulta cada 10 s, hasta 12 veces (2 min)\nconst MAX = 12;\nconst r = $input.first().json;\nconst cid = $('Evaluar contenedor').first().json.container_id;\nif (r.statusCode !== 200) throw metaFail(r, 'consultar el contenedor');\nconst status = String(r.body?.status_code ?? '');\nif (status === 'FINISHED') return [{ json: { ready: true, container_id: cid } }];\nif (status === 'IN_PROGRESS') {\n  if ($runIndex + 1 >= MAX) throw new Error(`meta_container_timeout: el contenedor ${cid} sigue en IN_PROGRESS tras ${MAX} consultas`);\n  return [{ json: { ready: false, container_id: cid } }];\n}\n// ERROR o EXPIRED: ese contenedor no se reutiliza nunca\nthrow new Error(`meta_container_${status.toLowerCase().replace(/[^a-z]/g, '') || 'unknown'}: el contenedor ${cid} quedó en ${status || 'estado desconocido'}`);\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000012",
+      "name": "¿Contenedor listo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2600,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ready === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000013",
+      "name": "Esperar contenedor",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2600,
+        500
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "webhookId": "c3a1e0b2-0040-4d2b-8f40-000000000912"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000014",
+      "name": "¿Publicar de verdad?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2850,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Preparar publicación').first().json.mode }}",
+              "rightValue": "live",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000015",
+      "name": "Cerrar prueba",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3100,
+        100
+      ],
+      "parameters": {
+        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst sbHeaders = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };\nconst sb = `${$env.SUPABASE_URL}/rest/v1`;\n// Modo de prueba (dry_run): Meta ya aceptó la imagen y el caption, pero no se publica. La pieza vuelve a approved\nconst p = $('Preparar publicación').first().json;\nconst r = $('Reclamar').first().json;\nconst cid = $('Evaluar estado').first().json.container_id;\nawait this.helpers.httpRequest({ method: 'PATCH', url: `${sb}/content_items?id=eq.${p.content_item_id}&status=eq.publishing`, headers: sbHeaders, body: { status: 'approved' }, json: true, timeout: 30000 });\nawait this.helpers.httpRequest({ method: 'PATCH', url: `${sb}/pipeline_steps?id=eq.${r.step_id}`, headers: sbHeaders, json: true, timeout: 30000,\n  body: { status: 'skipped', finished_at: new Date().toISOString(), error_type: 'dry_run', error_message: `Modo de prueba: contenedor ${cid} en FINISHED; no se publicó` } });\ntry { await tg('sendMessage', { chat_id: $env.TELEGRAM_APPROVER_CHAT_ID, text: '🧪 Modo de prueba: Instagram aceptó la imagen y el texto (contenedor listo), pero no publiqué. El contenido sigue aprobado.' }); } catch (e) { /* no bloquea */ }\nreturn [{ json: { ok: true, dry_run: true, content_item_id: p.content_item_id, container_id: cid } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000016",
+      "name": "Publicar en Instagram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3100,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v27.0/{{ $env.SGCD_INSTAGRAM_ACCOUNT_ID }}/media_publish",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ creation_id: $('Evaluar estado').first().json.container_id }) }}"
+      },
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "MGbZ9bCmZVVYFTwv",
+          "name": "Instagram Meta SGCD"
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000017",
+      "name": "Evaluar publicación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3350,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Clasifica la respuesta de error de Meta. El prefijo del mensaje es el error_type que se registra\nconst metaFail = (r, what) => {\n  let b = r.body;\n  if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }\n  const err = b?.error ?? {};\n  const http = Number(r.statusCode);\n  const code = Number(err.code);\n  const sub = Number(err.error_subcode);\n  let type = 'meta_http';\n  if (http === 401 || [10, 102, 190].includes(code) || (code >= 200 && code <= 299)) type = 'meta_auth';\n  else if ([4, 9, 17, 32, 613].includes(code) || sub === 2207042) type = 'meta_limit';\n  else if (http >= 400 && http < 500) type = 'meta_rejected';\n  return new Error(`${type}: ${what} → HTTP ${http}, código ${code || '—'}${sub ? `/${sub}` : ''}: ${String(err.message ?? 'sin detalle').slice(0, 300)} (fbtrace ${String(err.fbtrace_id ?? '—').slice(0, 40)})`);\n};\nconst r = $input.first().json;\nconst id = String(r.body?.id ?? '');\nif (r.statusCode !== 200 || !/^\\d{5,30}$/.test(id)) throw metaFail(r, 'publicar el contenedor');\nreturn [{ json: { media_id: id } }];\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000018",
+      "name": "Guardar publicación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst sbHeaders = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };\nconst sb = `${$env.SUPABASE_URL}/rest/v1`;\n// Deja la pieza en published con el id de la publicación y cierra el paso. Si falla, la publicación YA existe en Instagram:\n// el mensaje de error lo dice con el id, para que nadie la vuelva a publicar\nconst p = $('Preparar publicación').first().json;\nconst r = $('Reclamar').first().json;\nconst mediaId = $('Evaluar publicación').first().json.media_id;\ntry {\n  const rows = await this.helpers.httpRequest({ method: 'PATCH', url: `${sb}/content_items?id=eq.${p.content_item_id}&status=eq.publishing`, headers: sbHeaders, json: true, timeout: 30000,\n    body: { status: 'published', instagram_post_id: mediaId, published_at: new Date().toISOString() } });\n  if (!rows.length) throw new Error('la pieza ya no estaba en publishing');\n  await this.helpers.httpRequest({ method: 'PATCH', url: `${sb}/pipeline_steps?id=eq.${r.step_id}`, headers: sbHeaders, json: true, timeout: 30000, body: { status: 'succeeded', finished_at: new Date().toISOString() } });\n} catch (e) {\n  throw new Error(`supabase_after_publish: la pieza SÍ se publicó en Instagram (id ${mediaId}) pero no pude guardarlo (${e.httpCode ?? e.code ?? e.message ?? 'sin código'})`);\n}\nreturn [{ json: { ok: true, content_item_id: p.content_item_id, media_id: mediaId } }];\n"
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000019",
+      "name": "Obtener enlace",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3850,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v27.0/{{ $('Evaluar publicación').first().json.media_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "permalink"
+            }
+          ]
+        }
+      },
+      "onError": "continueErrorOutput",
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "MGbZ9bCmZVVYFTwv",
+          "name": "Instagram Meta SGCD"
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000020",
+      "name": "Avisar al grupo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4100,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\n// La publicación ya existe y está guardada: nada de aquí abajo puede deshacerla. Si no hay enlace o Telegram falla, solo se omite el aviso\nconst p = $('Preparar publicación').first().json;\nconst mediaId = $('Evaluar publicación').first().json.media_id;\nlet permalink = null;\ntry {\n  const l = $('Obtener enlace').first(0, 0)?.json?.body?.permalink;\n  if (/^https:\\/\\/www\\.instagram\\.com\\/[A-Za-z0-9_\\-\\/.]+$/.test(String(l ?? ''))) permalink = l;\n} catch (e) { /* sin enlace */ }\nlet notified = false;\ntry {\n  await tg('sendMessage', { chat_id: $env.TELEGRAM_APPROVER_CHAT_ID, disable_web_page_preview: false,\n    text: `📸 Publicado en Instagram (@letiende_parkway)\\n${permalink ?? `Instagram aún no entregó el enlace; la publicación existe (id ${mediaId}).`}` });\n  notified = true;\n} catch (e) { /* no bloquea */ }\nreturn [{ json: { ok: true, published: true, content_item_id: p.content_item_id, instagram_post_id: mediaId, permalink, notified } }];\n"
+      }
+    },
+    {
+      "id": "c3a1e0b2-0040-4d2b-8f40-000000000021",
+      "name": "Resolver fallo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1850,
+        650
+      ],
+      "parameters": {
+        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst sbHeaders = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };\nconst sb = `${$env.SUPABASE_URL}/rest/v1`;\n// Cualquier fallo: fila en error_log, aviso al administrador (nunca silencioso, OWASP A07) y estado de la pieza.\n// Si Instagram ya publicó (o puede haberlo hecho) la pieza NO vuelve a approved ni pasa a error: así nadie la publica dos veces.\nconst raw = $input.first().json;\nconst mask = (s) => String(s)\n  .replace(/(access_token|appsecret_proof)=[^&\\s\"']+/gi, '$1=***')\n  .replace(/Bearer\\s+[A-Za-z0-9_.\\-]+/g, 'Bearer ***')\n  .replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***');\nconst safe = (fn) => { try { return fn(); } catch (e) { return null; } };\nconst ran = (n) => safe(() => $(n).isExecuted) === true;\nconst stages = [['Preparar publicación', 'supabase'], ['Reclamar', 'supabase'], ['Crear contenedor', 'meta_http'], ['Evaluar contenedor', 'meta_http'],\n  ['Estado contenedor', 'meta_http'], ['Evaluar estado', 'meta_http'], ['Cerrar prueba', 'supabase'], ['Publicar en Instagram', 'meta_http'],\n  ['Evaluar publicación', 'meta_http'], ['Guardar publicación', 'supabase']];\nconst last = stages.filter(([n]) => ran(n)).pop();\n// Un nodo HTTP que falla sin respuesta de Meta (red, tiempo agotado, dominio no permitido) puede traer el error sin texto\nconst rawMsg = (() => {\n  const e = raw.error ?? raw.message ?? raw;\n  if (typeof e === 'string') return e;\n  if (typeof e?.message === 'string' && e.message) return e.message;\n  return `el nodo «${last?.[0] ?? 'desconocido'}» falló sin respuesta ni detalle del error; revisa la ejecución ${$execution.id}`;\n})();\nconst message = mask(rawMsg).slice(0, 2000);\nconst prefix = (message.match(/^([a-z_]+):/) ?? [])[1];\nconst error_type = prefix ?? last?.[1] ?? 'execution_error';\nconst entrada = safe(() => $('Entrada').first(0, 0)?.json) ?? {};\nconst id = /^[0-9a-f-]{36}$/i.test(String(entrada.content_item_id ?? '')) ? String(entrada.content_item_id).toLowerCase() : null;\nconst claim = safe(() => $('Reclamar').first(0, 0)?.json) ?? {};\nconst claimed = claim.claimed === true;\nconst mediaId = safe(() => $('Evaluar publicación').first(0, 0)?.json?.media_id) ?? null;\n// Publicar en Instagram falló sin respuesta de Meta (red, tiempo agotado): la publicación pudo haberse hecho\nconst ambiguous = !mediaId && ran('Publicar en Instagram') && !ran('Evaluar publicación');\nconst attempt = async (fn) => { try { await fn(); return true; } catch (err) { return false; } };\nconst patch = (path, body) => this.helpers.httpRequest({ method: 'PATCH', url: `${sb}/${path}`, headers: { ...sbHeaders, Prefer: 'return=minimal' }, body, json: true, timeout: 30000 });\n\nlet pieza = 'sin cambios';\nif (id && claimed && !mediaId && !ambiguous) {\n  pieza = (await attempt(() => patch(`content_items?id=eq.${id}&status=eq.publishing`, { status: 'error' }))) ? 'error' : 'sigue en publishing (no pude marcarla)';\n} else if (id && claimed) pieza = 'se queda en publishing (puede estar publicada)';\nif (id && claimed && claim.step_id) {\n  await attempt(() => patch(`pipeline_steps?id=eq.${claim.step_id}`, { status: 'failed', finished_at: new Date().toISOString(), error_type: ambiguous ? 'publish_ambiguous' : error_type, error_message: message }));\n}\nconst logged = await attempt(() => this.helpers.httpRequest({ method: 'POST', url: `${sb}/error_log`, headers: { ...sbHeaders, Prefer: 'return=minimal' }, json: true, timeout: 30000,\n  body: { workflow: '40-publicar-instagram', content_item_id: id, error_type: ambiguous ? 'publish_ambiguous' : error_type, error_message: message,\n    stack_trace: mask(JSON.stringify({ execution_id: $execution.id, pieza, error: raw.error ?? raw })).slice(0, 8000) } }));\nlet alerta;\nif (mediaId) alerta = `🚨 40 - Publicar en Instagram: la pieza SÍ se publicó (id ${mediaId}) pero algo falló después.\\n${message.slice(0, 400)}\\nNO la publiques de nuevo. Pieza: ${id}`;\nelse if (ambiguous) alerta = `🚨 40 - Publicar en Instagram: no sé si la pieza se publicó (Meta no respondió).\\nRevisa @letiende_parkway antes de reintentar. Pieza: ${id}\\n${message.slice(0, 300)}`;\nelse if (error_type === 'meta_auth') alerta = `🔑 40 - Publicar en Instagram: Meta rechazó el token (${message.slice(0, 300)}).\\nGenera un token nuevo, actualiza credentials.env y corre scripts/instagram-credencial.py. Pieza: ${id}`;\nelse if (error_type === 'meta_limit') alerta = `⏳ 40 - Publicar en Instagram: se llegó al límite de publicaciones o de llamadas (${message.slice(0, 300)}).\\nPieza: ${id}`;\nelse alerta = `⚠️ 40 - Publicar en Instagram (${error_type})\\nPieza: ${id ?? 'sin id válido'}\\nEjecución: ${$execution.id}\\n\\n${message.slice(0, 500)}`;\nawait attempt(() => tg('sendMessage', { chat_id: $env.TELEGRAM_ADMIN_CHAT_ID, text: alerta }));\nif (id && claimed && !mediaId && !ambiguous) await attempt(() => tg('sendMessage', { chat_id: $env.TELEGRAM_APPROVER_CHAT_ID, text: '⚠️ No pude publicar este contenido en Instagram. Ya avisé al administrador.' }));\nreturn [{ json: { ok: false, error_type, error_message: message, content_item_id: id, pieza, logged } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "Preparar publicación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar publicación": {
+      "main": [
+        [
+          {
+            "node": "¿Publicar?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Publicar?": {
+      "main": [
+        [
+          {
+            "node": "Reclamar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Devolver omitido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reclamar": {
+      "main": [
+        [
+          {
+            "node": "¿Reclamada?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Reclamada?": {
+      "main": [
+        [
+          {
+            "node": "Esperar turno",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Devolver omitido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar turno": {
+      "main": [
+        [
+          {
+            "node": "Crear contenedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear contenedor": {
+      "main": [
+        [
+          {
+            "node": "Evaluar contenedor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar contenedor": {
+      "main": [
+        [
+          {
+            "node": "Estado contenedor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado contenedor": {
+      "main": [
+        [
+          {
+            "node": "Evaluar estado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar estado": {
+      "main": [
+        [
+          {
+            "node": "¿Contenedor listo?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Contenedor listo?": {
+      "main": [
+        [
+          {
+            "node": "¿Publicar de verdad?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Esperar contenedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar contenedor": {
+      "main": [
+        [
+          {
+            "node": "Estado contenedor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Publicar de verdad?": {
+      "main": [
+        [
+          {
+            "node": "Publicar en Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cerrar prueba",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cerrar prueba": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar en Instagram": {
+      "main": [
+        [
+          {
+            "node": "Evaluar publicación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar publicación": {
+      "main": [
+        [
+          {
+            "node": "Guardar publicación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar publicación": {
+      "main": [
+        [
+          {
+            "node": "Obtener enlace",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener enlace": {
+      "main": [
+        [
+          {
+            "node": "Avisar al grupo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar al grupo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}

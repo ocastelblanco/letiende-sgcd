@@ -11,7 +11,8 @@
     "00-router-telegram": "niuSWKzqz1b8vl6b",
     "32-enviar-revision": "gqvjSbqHdigPIFN5",
     "22-revisar-plazos": "2ANzBvqB1R9xflc1",
-    "13-preparar-imagen": "4gGIkLDzh83ePOO8"
+    "13-preparar-imagen": "4gGIkLDzh83ePOO8",
+    "40-publicar-instagram": "oOVeJisbTGDQ5n58"
   },
   "prod": {
     "10-extraer-visual": "F26dBcbB29IkWrcZ",
@@ -24,6 +25,13 @@
     "00-router-telegram": "vTgHoCZ65ozAUpM1",
     "32-enviar-revision": "EzN8Hps2lo5Ali3c",
     "22-revisar-plazos": "juqPlA6sYhQjxA13",
-    "13-preparar-imagen": "BfXyEQEBnXtsVYyA"
+    "13-preparar-imagen": "BfXyEQEBnXtsVYyA",
+    "40-publicar-instagram": null
+  },
+  "credenciales": {
+    "dev": {
+      "instagram": "MGbZ9bCmZVVYFTwv"
+    },
+    "prod": {}
   }
 }

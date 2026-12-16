@@ -18,7 +18,7 @@ Solo los usuarios de `TELEGRAM_ALLOWED_USER_IDS`. Las acciones de cualquier otra
 
 | Botón | Estados desde los que funciona | Qué hace |
 |---|---|---|
-| ✅ **Aprobar** | `ready_for_review` | Pasa a `approved`. **Se bloquea si hay una objeción abierta.** |
+| ✅ **Aprobar** | `ready_for_review` | Pasa a `approved` y WF40 la publica en Instagram (`publishing` → `published`). **Se bloquea si hay una objeción abierta.** Aprobar dos veces no publica dos veces. |
 | ✏️ **Editar** | `ready_for_review` | El bot pide el nuevo caption con un mensaje de respuesta forzada. Tu respuesta reemplaza `caption_instagram` en texto plano: el formato de Telegram (`entities`) se ignora y se quitan las marcas `**` y `__` escritas a mano. Después reenvía la propuesta. |
 | 🔄 **Regenerar** | `ready_for_review`, `error` | Vuelve a generar el texto con IA. |
 | 💬 **Objetar** | `ready_for_review` | El bot pide el texto de la objeción. La objeción queda abierta **desde que se pulsa el botón**, no desde que se escribe el texto. |
@@ -48,7 +48,7 @@ WF22 (cron) revisa las piezas en `ready_for_review`. El plazo cuenta desde el ú
 ## Estados de una pieza
 
 ```
-ingested ─► processing ─► ready_for_review ─► approved ─► (Fase 5) publishing ─► published
+ingested ─► processing ─► ready_for_review ─► approved ─► publishing ─► published   (WF40, T-0046)
                 │               │  ▲   │                      │
                 │               │  │   └─ 48 h ─► stalled ─ Reabrir ─┘
                 ▼               ▼  │

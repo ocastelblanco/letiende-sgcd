@@ -87,7 +87,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\n// Aplica la acción sobre content_items. Cada cambio es condicional al estado actual: un botón repetido o viejo no pisa nada.\n// Cada acción, aplicada o ignorada, deja una fila en review_actions con quién la hizo (T-0035)\nconst e = $input.first().json;\nconst base = `${$env.SUPABASE_URL}/rest/v1`;\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };\nconst get = (qs) => this.helpers.httpRequest({ method: 'GET', url: `${base}/content_items`, headers, qs, json: true, timeout: 30000 });\nconst patch = (filter, body) => this.helpers.httpRequest({ method: 'PATCH', url: `${base}/content_items?${filter}`, headers, body, json: true, timeout: 30000 });\nconst done = (text, extra = {}) => [{ json: { then: 'none', text, changed: false, content_item_id: e.content_item_id, ...extra } }];\nconst id = e.content_item_id;\n\nconst run = async () => {\n\nconst [item] = await get({ select: 'id,status,asset_type,raw_asset_url,notes,processed_urls', id: `eq.${id}` });\nif (!item) {\n  // Propuesta de prueba o pieza borrada: se le quitan los botones para que nadie vuelva a tocarlos (solo si vino de un botón)\n  if (e.callback_query_id && e.message_id) {\n    try { await tg('editMessageReplyMarkup', { chat_id: e.chat_id, message_id: e.message_id, reply_markup: { inline_keyboard: [] } }); } catch (err) { /* no bloquea */ }\n  }\n  return done('⚠️ Esta propuesta era de prueba o ya no existe: le quité los botones.', { missing: true });\n}\nconst stale = () => done(`ℹ️ Este contenido ya está en estado «${item.status}»: no hice cambios.`, { reason: `estado actual: ${item.status}` });\nconst allowed = { approve: ['ready_for_review'], edit: ['ready_for_review'], editreply: ['ready_for_review'], object: ['ready_for_review'], objectreply: ['ready_for_review'], resolve: ['ready_for_review'], reopen: ['stalled'], regenerate: ['ready_for_review', 'error'], discard: ['ready_for_review', 'error', 'stalled', 'approved'] }[e.action];\nif (!allowed.includes(item.status)) return stale();\nconst filter = `id=eq.${id}&status=in.(${allowed.join(',')})`;\n// El PATCH condicional no tocó nada: otra pulsación cambió el estado entre la lectura y la escritura (doble toque)\nconst raced = () => done('ℹ️ Otra acción ya cambió este contenido al mismo tiempo: no hice cambios.', { reason: 'acción simultánea' });\n\n// Objeción abierta = la última acción aplicada entre object, objectreply y resolve no es resolve (T-0039). Cuenta desde el botón,\n// no desde el texto: así nadie aprueba en el rato en que el otro escribe la objeción\nconst openObjection = async () => {\n  const [last] = await this.helpers.httpRequest({ method: 'GET', url: `${base}/review_actions`, headers, json: true, timeout: 30000,\n    qs: { select: 'action,actor_name,detail', content_item_id: `eq.${id}`, outcome: 'eq.applied', action: 'in.(object,objectreply,resolve)', order: 'id.desc', limit: '1' } });\n  return last && last.action !== 'resolve' ? last : null;\n};\n\nif (e.action === 'approve') {\n  const ob = await openObjection();\n  if (ob) return done(`🚫 No se puede aprobar: hay una objeción abierta${ob.actor_name ? ` de ${ob.actor_name}` : ''}${ob.detail ? `: «${String(ob.detail).slice(0, 300)}»` : ' (aún sin texto)'}. Cuando se resuelva, toca «Resolver objeción» y vuelve a aprobar.`, { reason: 'objeción abierta' });\n  const rows = await patch(filter, { status: 'approved', approved_by: 'telegram' });\n  return rows.length ? done('✅ Contenido aprobado.', { changed: true }) : raced();\n}\nif (e.action === 'object') {\n  // El router distingue esta respuesta de la de «Editar» por el 💬 con que empieza el mensaje\n  await tg('sendMessage', { chat_id: e.chat_id, text: `💬 Escribe tu objeción respondiendo a este mensaje.\\n\\nContenido: ${id}`,\n    reply_markup: { force_reply: true, input_field_placeholder: 'Tu objeción' } });\n  return done(null, { prompted: true });\n}\nif (e.action === 'objectreply') {\n  if (e.reply_text.length < 1) return done('⚠️ La objeción no puede estar vacía. Vuelve a tocar «Objetar».', { reason: 'objeción vacía' });\n  // Solo se guarda como dato en review_actions; la aprobación queda bloqueada hasta que alguien la resuelva\n  return done(`💬 Objeción registrada${e.actor_name ? ` de ${e.actor_name}` : ''}. La aprobación queda bloqueada hasta que alguien toque «Resolver objeción».`, { changed: true });\n}\nif (e.action === 'resolve') {\n  if (!(await openObjection())) return done('ℹ️ No hay objeciones abiertas en este contenido.', { reason: 'sin objeción abierta' });\n  return done(`✔️ Objeción resuelta${e.actor_name ? ` por ${e.actor_name}` : ''}. Ya se puede aprobar.`, { changed: true });\n}\nif (e.action === 'reopen') {\n  // Una pieza sin decisión a las 48 h quedó en stalled (WF22): se reabre y se vuelve a mandar la propuesta, lo que reinicia los plazos\n  const rows = await patch(filter, { status: 'ready_for_review' });\n  return rows.length ? done(`🔓 Pieza reabierta${e.actor_name ? ` por ${e.actor_name}` : ''}: te reenvío la propuesta.`, { changed: true, resend: true }) : raced();\n}\nif (e.action === 'discard') {\n  const rows = await patch(filter, { status: 'discarded' });\n  if (!rows.length) return raced();\n  // La imagen recortada es pública en Cloudinary aunque nadie la enlace: se borra al descartar (diseño de la Fase 5, §5.2).\n  // Solo un public_id <carpeta>/<id de esta pieza>; si el borrado falla, el descarte vale igual y queda en error_log\n  const publicId = String(item.processed_urls?.instagram?.public_id ?? '');\n  if (publicId) {\n    let reason = null;\n    if (!new RegExp(`^[a-z0-9_-]{1,40}/${id}$`).test(publicId)) reason = 'public_id con formato inesperado';\n    else {\n      try {\n        const r = await this.helpers.httpRequest({ method: 'POST', url: `https://api.cloudinary.com/v1_1/${$env.CLOUDINARY_CLOUD_NAME}/image/destroy`,\n          auth: { username: $env.CLOUDINARY_API_KEY, password: $env.CLOUDINARY_API_SECRET }, headers: { 'Content-Type': 'application/x-www-form-urlencoded' },\n          body: `public_id=${encodeURIComponent(publicId)}&invalidate=true`, json: false, timeout: 30000, ignoreHttpStatusErrors: true, returnFullResponse: true });\n        let b = r.body;\n        try { b = typeof b === 'string' ? JSON.parse(b) : b; } catch (err) { b = null; }\n        // «not found»: ya no estaba (otro descarte o un borrado a mano); para el objetivo, da igual\n        if (r.statusCode !== 200 || !['ok', 'not found'].includes(b?.result)) reason = `Cloudinary respondió ${r.statusCode} (${String(b?.result ?? b?.error?.message ?? 'sin detalle').slice(0, 200)})`;\n      } catch (err) { reason = `la petición falló (${err?.code ?? 'sin código'})`; }\n    }\n    if (reason) {\n      try { await this.helpers.httpRequest({ method: 'POST', url: `${base}/error_log`, headers: { ...headers, Prefer: 'return=minimal' }, json: true, timeout: 30000,\n        body: { workflow: '31-atender-revision', content_item_id: id, error_type: 'cloudinary_destroy', error_message: `No pude borrar ${publicId}: ${reason}` } }); } catch (err) { /* sin más recursos */ }\n      return done('❌ Contenido descartado. ⚠️ No pude borrar su imagen de Cloudinary: quedó registrado para borrarla a mano.', { changed: true, image_deleted: false });\n    }\n    try { await patch(`id=eq.${id}`, { processed_urls: null }); } catch (err) { /* la imagen ya no existe; el dato viejo no estorba */ }\n  }\n  return done('❌ Contenido descartado.', { changed: true, image_deleted: Boolean(publicId) });\n}\nif (e.action === 'edit') {\n  // force_reply abre la respuesta; el router reconoce la respuesta por «Contenido: <uuid>» del texto de este mensaje\n  await tg('sendMessage', { chat_id: e.chat_id, text: `✏️ Escribe el nuevo caption para Instagram respondiendo a este mensaje (texto plano: Instagram no muestra negrita ni cursiva).\\n\\nContenido: ${id}`,\n    reply_markup: { force_reply: true, input_field_placeholder: 'Nuevo caption' } });\n  return done(null, { prompted: true });\n}\nif (e.action === 'editreply') {\n  if (e.reply_text.length < 1) return done('⚠️ El caption no puede estar vacío. Vuelve a tocar «Editar».', { reason: 'caption vacío' });\n  // El texto del aprobador solo se guarda como dato (cuerpo JSON); no se usa en ningún prompt (OWASP A03)\n  // Texto plano, como lo deja WF12: se quitan las marcas ** y __ si alguien las escribe a mano\n  const caption = e.reply_text.replace(/\\*\\*|__/g, '');\n  if (caption.trim().length < 1) return done('⚠️ El caption no puede estar vacío. Vuelve a tocar «Editar».', { reason: 'caption vacío' });\n  const rows = await patch(filter, { caption_instagram: caption });\n  return rows.length ? done('✅ Caption de Instagram actualizado.', { changed: true, resend: true }) : raced();\n}\n// regenerate: solo imágenes. getFile solo comprueba que el archivo sigue disponible; WF10 arma la URL con el token del bot dentro de su nodo de descarga (BASE-25)\nif (item.asset_type !== 'image' || !String(item.raw_asset_url ?? '').startsWith('telegram:')) return done('⚠️ Solo puedo regenerar imágenes recibidas por Telegram.', { reason: 'no es una imagen de Telegram' });\nconst r = await this.helpers.httpRequest({ method: 'GET', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/getFile`,\n  qs: { file_id: item.raw_asset_url.slice('telegram:'.length) }, json: true, ignoreHttpStatusErrors: true, timeout: 30000 });\nif (!r?.ok || !/^[A-Za-z0-9_\\/.-]+$/.test(String(r.result?.file_path ?? ''))) return done('⚠️ No pude volver a leer la imagen original. Envíala de nuevo al bot.', { reason: 'getFile falló' });\nconst rows = await patch(filter, { status: 'processing' });\nif (!rows.length) return raced();\nreturn [{ json: { then: 'regenerate', text: null, changed: true, content_item_id: id, notes: item.notes ?? '', image_url: item.raw_asset_url } }];\n};\n\nconst out = await run();\nconst r = out[0].json;\n// Sin item no hay a qué colgar la fila (clave foránea). Si el registro falla no se bloquea la acción: queda en error_log y se avisa\nif (!r.missing) {\n  const applied = Boolean(r.changed || r.prompted);\n  const row = { content_item_id: id, action: e.action, outcome: applied ? 'applied' : 'ignored',\n    actor_telegram_id: e.actor_id ? Number(e.actor_id) : null, actor_name: e.actor_name || null,\n    detail: ['editreply', 'objectreply'].includes(e.action) ? e.reply_text : (applied ? null : (r.reason ?? null)) };\n  try {\n    await this.helpers.httpRequest({ method: 'POST', url: `${base}/review_actions`, headers: { ...headers, Prefer: 'return=minimal' }, body: row, json: true, timeout: 30000 });\n    r.logged = true;\n  } catch (err) {\n    r.logged = false;\n    const message = String(err?.message ?? err).slice(0, 500);\n    try { await this.helpers.httpRequest({ method: 'POST', url: `${base}/error_log`, headers: { ...headers, Prefer: 'return=minimal' }, json: true, timeout: 30000,\n      body: { workflow: '31-atender-revision', content_item_id: id, error_type: 'review_actions_insert', error_message: message } }); } catch (err2) { /* sin más recursos */ }\n  }\n}\nreturn out;"
+        "jsCode": "const tg = (method, body) => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/${method}`, body, json: true, timeout: 30000 });\n// Aplica la acción sobre content_items. Cada cambio es condicional al estado actual: un botón repetido o viejo no pisa nada.\n// Cada acción, aplicada o ignorada, deja una fila en review_actions con quién la hizo (T-0035)\nconst e = $input.first().json;\nconst base = `${$env.SUPABASE_URL}/rest/v1`;\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=representation' };\nconst get = (qs) => this.helpers.httpRequest({ method: 'GET', url: `${base}/content_items`, headers, qs, json: true, timeout: 30000 });\nconst patch = (filter, body) => this.helpers.httpRequest({ method: 'PATCH', url: `${base}/content_items?${filter}`, headers, body, json: true, timeout: 30000 });\nconst done = (text, extra = {}) => [{ json: { then: 'none', text, changed: false, content_item_id: e.content_item_id, ...extra } }];\nconst id = e.content_item_id;\n\nconst run = async () => {\n\nconst [item] = await get({ select: 'id,status,asset_type,raw_asset_url,notes,processed_urls', id: `eq.${id}` });\nif (!item) {\n  // Propuesta de prueba o pieza borrada: se le quitan los botones para que nadie vuelva a tocarlos (solo si vino de un botón)\n  if (e.callback_query_id && e.message_id) {\n    try { await tg('editMessageReplyMarkup', { chat_id: e.chat_id, message_id: e.message_id, reply_markup: { inline_keyboard: [] } }); } catch (err) { /* no bloquea */ }\n  }\n  return done('⚠️ Esta propuesta era de prueba o ya no existe: le quité los botones.', { missing: true });\n}\nconst stale = () => done(`ℹ️ Este contenido ya está en estado «${item.status}»: no hice cambios.`, { reason: `estado actual: ${item.status}` });\nconst allowed = { approve: ['ready_for_review'], edit: ['ready_for_review'], editreply: ['ready_for_review'], object: ['ready_for_review'], objectreply: ['ready_for_review'], resolve: ['ready_for_review'], reopen: ['stalled'], regenerate: ['ready_for_review', 'error'], discard: ['ready_for_review', 'error', 'stalled', 'approved'] }[e.action];\nif (!allowed.includes(item.status)) return stale();\nconst filter = `id=eq.${id}&status=in.(${allowed.join(',')})`;\n// El PATCH condicional no tocó nada: otra pulsación cambió el estado entre la lectura y la escritura (doble toque)\nconst raced = () => done('ℹ️ Otra acción ya cambió este contenido al mismo tiempo: no hice cambios.', { reason: 'acción simultánea' });\n\n// Objeción abierta = la última acción aplicada entre object, objectreply y resolve no es resolve (T-0039). Cuenta desde el botón,\n// no desde el texto: así nadie aprueba en el rato en que el otro escribe la objeción\nconst openObjection = async () => {\n  const [last] = await this.helpers.httpRequest({ method: 'GET', url: `${base}/review_actions`, headers, json: true, timeout: 30000,\n    qs: { select: 'action,actor_name,detail', content_item_id: `eq.${id}`, outcome: 'eq.applied', action: 'in.(object,objectreply,resolve)', order: 'id.desc', limit: '1' } });\n  return last && last.action !== 'resolve' ? last : null;\n};\n\nif (e.action === 'approve') {\n  const ob = await openObjection();\n  if (ob) return done(`🚫 No se puede aprobar: hay una objeción abierta${ob.actor_name ? ` de ${ob.actor_name}` : ''}${ob.detail ? `: «${String(ob.detail).slice(0, 300)}»` : ' (aún sin texto)'}. Cuando se resuelva, toca «Resolver objeción» y vuelve a aprobar.`, { reason: 'objeción abierta' });\n  const rows = await patch(filter, { status: 'approved', approved_by: 'telegram' });\n  if (!rows.length) return raced();\n  // Se avisa de inmediato: publicar puede tardar (espera de 30 s entre publicaciones y el estado del contenedor en Meta).\n  // WF40 decide si publica, y es idempotente: aprobar dos veces no publica dos veces\n  try { await tg('sendMessage', { chat_id: e.chat_id, text: '✅ Contenido aprobado. Lo envío a Instagram…' }); } catch (err) { /* no bloquea */ }\n  return done(null, { changed: true, then: 'publish' });\n}\nif (e.action === 'object') {\n  // El router distingue esta respuesta de la de «Editar» por el 💬 con que empieza el mensaje\n  await tg('sendMessage', { chat_id: e.chat_id, text: `💬 Escribe tu objeción respondiendo a este mensaje.\\n\\nContenido: ${id}`,\n    reply_markup: { force_reply: true, input_field_placeholder: 'Tu objeción' } });\n  return done(null, { prompted: true });\n}\nif (e.action === 'objectreply') {\n  if (e.reply_text.length < 1) return done('⚠️ La objeción no puede estar vacía. Vuelve a tocar «Objetar».', { reason: 'objeción vacía' });\n  // Solo se guarda como dato en review_actions; la aprobación queda bloqueada hasta que alguien la resuelva\n  return done(`💬 Objeción registrada${e.actor_name ? ` de ${e.actor_name}` : ''}. La aprobación queda bloqueada hasta que alguien toque «Resolver objeción».`, { changed: true });\n}\nif (e.action === 'resolve') {\n  if (!(await openObjection())) return done('ℹ️ No hay objeciones abiertas en este contenido.', { reason: 'sin objeción abierta' });\n  return done(`✔️ Objeción resuelta${e.actor_name ? ` por ${e.actor_name}` : ''}. Ya se puede aprobar.`, { changed: true });\n}\nif (e.action === 'reopen') {\n  // Una pieza sin decisión a las 48 h quedó en stalled (WF22): se reabre y se vuelve a mandar la propuesta, lo que reinicia los plazos\n  const rows = await patch(filter, { status: 'ready_for_review' });\n  return rows.length ? done(`🔓 Pieza reabierta${e.actor_name ? ` por ${e.actor_name}` : ''}: te reenvío la propuesta.`, { changed: true, resend: true }) : raced();\n}\nif (e.action === 'discard') {\n  const rows = await patch(filter, { status: 'discarded' });\n  if (!rows.length) return raced();\n  // La imagen recortada es pública en Cloudinary aunque nadie la enlace: se borra al descartar (diseño de la Fase 5, §5.2).\n  // Solo un public_id <carpeta>/<id de esta pieza>; si el borrado falla, el descarte vale igual y queda en error_log\n  const publicId = String(item.processed_urls?.instagram?.public_id ?? '');\n  if (publicId) {\n    let reason = null;\n    if (!new RegExp(`^[a-z0-9_-]{1,40}/${id}$`).test(publicId)) reason = 'public_id con formato inesperado';\n    else {\n      try {\n        const r = await this.helpers.httpRequest({ method: 'POST', url: `https://api.cloudinary.com/v1_1/${$env.CLOUDINARY_CLOUD_NAME}/image/destroy`,\n          auth: { username: $env.CLOUDINARY_API_KEY, password: $env.CLOUDINARY_API_SECRET }, headers: { 'Content-Type': 'application/x-www-form-urlencoded' },\n          body: `public_id=${encodeURIComponent(publicId)}&invalidate=true`, json: false, timeout: 30000, ignoreHttpStatusErrors: true, returnFullResponse: true });\n        let b = r.body;\n        try { b = typeof b === 'string' ? JSON.parse(b) : b; } catch (err) { b = null; }\n        // «not found»: ya no estaba (otro descarte o un borrado a mano); para el objetivo, da igual\n        if (r.statusCode !== 200 || !['ok', 'not found'].includes(b?.result)) reason = `Cloudinary respondió ${r.statusCode} (${String(b?.result ?? b?.error?.message ?? 'sin detalle').slice(0, 200)})`;\n      } catch (err) { reason = `la petición falló (${err?.code ?? 'sin código'})`; }\n    }\n    if (reason) {\n      try { await this.helpers.httpRequest({ method: 'POST', url: `${base}/error_log`, headers: { ...headers, Prefer: 'return=minimal' }, json: true, timeout: 30000,\n        body: { workflow: '31-atender-revision', content_item_id: id, error_type: 'cloudinary_destroy', error_message: `No pude borrar ${publicId}: ${reason}` } }); } catch (err) { /* sin más recursos */ }\n      return done('❌ Contenido descartado. ⚠️ No pude borrar su imagen de Cloudinary: quedó registrado para borrarla a mano.', { changed: true, image_deleted: false });\n    }\n    try { await patch(`id=eq.${id}`, { processed_urls: null }); } catch (err) { /* la imagen ya no existe; el dato viejo no estorba */ }\n  }\n  return done('❌ Contenido descartado.', { changed: true, image_deleted: Boolean(publicId) });\n}\nif (e.action === 'edit') {\n  // force_reply abre la respuesta; el router reconoce la respuesta por «Contenido: <uuid>» del texto de este mensaje\n  await tg('sendMessage', { chat_id: e.chat_id, text: `✏️ Escribe el nuevo caption para Instagram respondiendo a este mensaje (texto plano: Instagram no muestra negrita ni cursiva).\\n\\nContenido: ${id}`,\n    reply_markup: { force_reply: true, input_field_placeholder: 'Nuevo caption' } });\n  return done(null, { prompted: true });\n}\nif (e.action === 'editreply') {\n  if (e.reply_text.length < 1) return done('⚠️ El caption no puede estar vacío. Vuelve a tocar «Editar».', { reason: 'caption vacío' });\n  // El texto del aprobador solo se guarda como dato (cuerpo JSON); no se usa en ningún prompt (OWASP A03)\n  // Texto plano, como lo deja WF12: se quitan las marcas ** y __ si alguien las escribe a mano\n  const caption = e.reply_text.replace(/\\*\\*|__/g, '');\n  if (caption.trim().length < 1) return done('⚠️ El caption no puede estar vacío. Vuelve a tocar «Editar».', { reason: 'caption vacío' });\n  const rows = await patch(filter, { caption_instagram: caption });\n  return rows.length ? done('✅ Caption de Instagram actualizado.', { changed: true, resend: true }) : raced();\n}\n// regenerate: solo imágenes. getFile solo comprueba que el archivo sigue disponible; WF10 arma la URL con el token del bot dentro de su nodo de descarga (BASE-25)\nif (item.asset_type !== 'image' || !String(item.raw_asset_url ?? '').startsWith('telegram:')) return done('⚠️ Solo puedo regenerar imágenes recibidas por Telegram.', { reason: 'no es una imagen de Telegram' });\nconst r = await this.helpers.httpRequest({ method: 'GET', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/getFile`,\n  qs: { file_id: item.raw_asset_url.slice('telegram:'.length) }, json: true, ignoreHttpStatusErrors: true, timeout: 30000 });\nif (!r?.ok || !/^[A-Za-z0-9_\\/.-]+$/.test(String(r.result?.file_path ?? ''))) return done('⚠️ No pude volver a leer la imagen original. Envíala de nuevo al bot.', { reason: 'getFile falló' });\nconst rows = await patch(filter, { status: 'processing' });\nif (!rows.length) return raced();\nreturn [{ json: { then: 'regenerate', text: null, changed: true, content_item_id: id, notes: item.notes ?? '', image_url: item.raw_asset_url } }];\n};\n\nconst out = await run();\nconst r = out[0].json;\n// Sin item no hay a qué colgar la fila (clave foránea). Si el registro falla no se bloquea la acción: queda en error_log y se avisa\nif (!r.missing) {\n  const applied = Boolean(r.changed || r.prompted);\n  const row = { content_item_id: id, action: e.action, outcome: applied ? 'applied' : 'ignored',\n    actor_telegram_id: e.actor_id ? Number(e.actor_id) : null, actor_name: e.actor_name || null,\n    detail: ['editreply', 'objectreply'].includes(e.action) ? e.reply_text : (applied ? null : (r.reason ?? null)) };\n  try {\n    await this.helpers.httpRequest({ method: 'POST', url: `${base}/review_actions`, headers: { ...headers, Prefer: 'return=minimal' }, body: row, json: true, timeout: 30000 });\n    r.logged = true;\n  } catch (err) {\n    r.logged = false;\n    const message = String(err?.message ?? err).slice(0, 500);\n    try { await this.helpers.httpRequest({ method: 'POST', url: `${base}/error_log`, headers: { ...headers, Prefer: 'return=minimal' }, json: true, timeout: 30000,\n      body: { workflow: '31-atender-revision', content_item_id: id, error_type: 'review_actions_insert', error_message: message } }); } catch (err2) { /* sin más recursos */ }\n  }\n}\nreturn out;"
       },
       "onError": "continueErrorOutput"
     },
@@ -194,7 +194,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1850,
+        2100,
         300
       ],
       "parameters": {
@@ -220,7 +220,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1350,
+        1600,
         450
       ],
       "parameters": {
@@ -254,7 +254,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1600,
+        1850,
         450
       ],
       "onError": "continueRegularOutput",
@@ -264,6 +264,83 @@
           "__rl": true,
           "mode": "id",
           "value": "gqvjSbqHdigPIFN5"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_item_id": "={{ $json.content_item_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_item_id",
+              "displayName": "content_item_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "f7a2e0a1-0013-4c1a-9a10-000000000013",
+      "name": "¿Publicar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1350,
+        450
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.then === 'publish' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f7a2e0a1-0014-4c1a-9a10-000000000014",
+      "name": "Publicar en Instagram",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1600,
+        650
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "oOVeJisbTGDQ5n58"
         },
         "mode": "each",
         "workflowInputs": {
@@ -362,7 +439,7 @@
         ],
         [
           {
-            "node": "¿Reenviar propuesta?",
+            "node": "¿Publicar?",
             "type": "main",
             "index": 0
           }
@@ -410,6 +487,42 @@
         [
           {
             "node": "Responder al aprobador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Publicar?": {
+      "main": [
+        [
+          {
+            "node": "Publicar en Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Reenviar propuesta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar en Instagram": {
+      "main": [
+        [
+          {
+            "node": "Responder al aprobador",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resolver fallo",
             "type": "main",
             "index": 0
           }
