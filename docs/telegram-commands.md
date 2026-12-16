@@ -72,7 +72,7 @@ Los botones son:
 2. El bot manda un mensaje con respuesta forzada: **responde a ese mensaje** (no escribas suelto en el grupo) con el caption completo nuevo. No existe `/saltar`: si no quieres cambiar nada, simplemente no pulses Editar.
 3. El bot guarda el texto, responde «✅ Caption de Instagram actualizado.» y **reenvía la propuesta** con el caption nuevo.
 
-Puedes darle **negrita** y *cursiva* al texto en Telegram: el bot las conserva en el caption guardado y en la propuesta (otros formatos, como subrayado o tachado, se ignoran). Instagram no muestra negrita ni cursiva reales; cómo se publican se decidirá en la Fase 5. «Le Tiende» queda siempre en negrita al guardar.
+El caption se guarda en **texto plano**, porque Instagram no muestra negrita ni cursiva. El formato que le des en Telegram se ignora, y si escribes `**` o `__` a mano, el bot los quita. La propuesta muestra el texto tal como se publicará.
 
 ### Cómo objetar y resolver
 

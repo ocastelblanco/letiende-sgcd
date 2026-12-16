@@ -9,7 +9,7 @@ const code = wf2.nodes.find((n) => n.name === 'Preparar prompt Gemini').paramete
 const rules = parsePromptNode(code);
 
 const bueno = {
-  caption_instagram: 'Descubre "El laberinto de las palabras" de Marta Quintero, ya en **Le Tiende**. 📚',
+  caption_instagram: 'Descubre "El laberinto de las palabras" de Marta Quintero, ya en Le Tiende. 📚',
   hashtags_instagram: ['LeTiende', 'CulturaBogota', 'CafeCultural', 'PuntoDeEncuentro', 'AgendaCultural', 'Lectura', 'LibrosColombia', 'Bookstagram', 'NovedadEditorial', 'RecomendacionDeLectura'],
   caption_tiktok: 'Lo nuevo en Le Tiende',
   hashtags_tiktok: ['LeTiende', 'Lectura', 'Bookstagram', 'LibrosColombia', 'CulturaBogota'],
@@ -33,19 +33,21 @@ test('una salida correcta puntúa 1 en todos los chequeos', () => {
 });
 
 test('detecta voseo, Chapinero, frases genéricas y marca ausente', () => {
-  const malo = { ...bueno, caption_instagram: 'Descubrí esto en Chapinero. ¡No te lo pierdas! Le Tiende' };
+  const malo = { ...bueno, caption_instagram: 'Descubrí esto en Chapinero. ¡No te lo pierdas!' };
   const c = scoreCaptions(malo, piece, rules);
   assert.equal(c.tuteo, 0);
   assert.equal(c.geografia, 0);
   assert.equal(c.sin_frases_genericas, 0);
   assert.equal(c.marca, 0);
+  // Texto plano (T-0044): la negrita cuenta como fallo de marca
+  assert.equal(scoreCaptions({ ...bueno, caption_instagram: 'Ya en **Le Tiende**.' }, piece, rules).marca, 0);
 });
 
 test('Parkway lleva artículo y nunca va con Teusaquillo', () => {
-  const ok = { ...bueno, caption_instagram: 'Música en el Parkway. Carrera 24 #37-44, sobre el Parkway. **Le Tiende**', hashtags_tiktok: ['Parkway', 'LeTiende', 'Lectura', 'Bookstagram', 'LibrosColombia'] };
+  const ok = { ...bueno, caption_instagram: 'Música en el Parkway. Carrera 24 #37-44, sobre el Parkway. Le Tiende', hashtags_tiktok: ['Parkway', 'LeTiende', 'Lectura', 'Bookstagram', 'LibrosColombia'] };
   assert.equal(scoreCaptions(ok, piece, rules).parkway, 1);
-  assert.equal(scoreCaptions({ ...bueno, caption_instagram: 'Una tarde en Parkway. **Le Tiende**' }, piece, rules).parkway, 0);
-  assert.equal(scoreCaptions({ ...bueno, caption_instagram: 'En el Parkway, Teusaquillo. **Le Tiende**' }, piece, rules).parkway, 0);
+  assert.equal(scoreCaptions({ ...bueno, caption_instagram: 'Una tarde en Parkway. Le Tiende' }, piece, rules).parkway, 0);
+  assert.equal(scoreCaptions({ ...bueno, caption_instagram: 'En el Parkway, Teusaquillo. Le Tiende' }, piece, rules).parkway, 0);
   assert.equal(scoreCaptions({ ...bueno, hashtags_tiktok: ['Teusaquillo', 'LeTiende', 'Lectura', 'Bookstagram', 'LibrosColombia'] }, piece, rules).parkway, 0);
 });
 
@@ -57,7 +59,7 @@ test('penaliza hashtags de otro tema y límites excedidos', () => {
 });
 
 test('más de 3 emojis baja el chequeo de emojis', () => {
-  const c = scoreCaptions({ ...bueno, caption_instagram: '📚📚📚📚 **Le Tiende**' }, piece, rules);
+  const c = scoreCaptions({ ...bueno, caption_instagram: '📚📚📚📚 Le Tiende' }, piece, rules);
   assert.equal(c.emojis, 0.75);
 });
 
