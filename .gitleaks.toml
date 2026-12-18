@@ -1,0 +1,11 @@
+# Configuración de gitleaks para el escaneo de secretos de CI (.github/workflows).
+# Conserva todas las reglas por defecto y solo añade la excepción de abajo.
+title = "SGCD Le Tiende"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "id-map.json solo guarda IDs públicos de workflows y credenciales de n8n; las claves llevan el nombre del workflow (p. ej. «…revisar-token-instagram») y disparan la regla genérica por la palabra «token»"
+targetRules = ["generic-api-key"]
+paths = ['''n8n-workflows/id-map\.json''']
