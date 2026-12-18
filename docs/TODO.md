@@ -2,38 +2,13 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0047** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0048** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
 ---
 
-## Tarea 1 — T-0046 — [FASE 5]: Publicar en Instagram al aprobar
-
-**Origen:** `docs/fase5-diseno-instagram.md` §3 y §4 (tarea 4 del diseño). Usa la imagen recortada de T-0045 (`processed_urls.instagram.url`).
-
-**Archivos:**
-- `n8n-workflows/40-publicar-instagram.json` (nuevo: contenedor → estado → `media_publish`)
-- `n8n-workflows/31-atender-revision.json` (aprobar llama a WF40)
-- Credencial «Custom Auth» de n8n con `Authorization` y `appsecret_proof` (sin secretos en el JSON)
-- `docs/tech-specs.md`, `docs/telegram-commands.md`
-
-**Qué hacer:**
-1. Comprobar en dev que la credencial Custom Auth manda la cabecera y el `appsecret_proof` (diseño §3).
-2. Construir WF40 en dev: idempotente (no publica dos veces la misma pieza), guarda `instagram_post_id`, quita `**` y `__` de captions viejos y avisa al grupo.
-3. Probar el flujo hasta la creación del contenedor sin publicar; la publicación real solo con el visto bueno del usuario.
-4. Producción solo con autorización explícita.
-
-**Avance (2026-12-16):** WF40 (21 nodos) y la credencial «Instagram Meta SGCD» construidos y probados en dev en modo de prueba (`scripts/prueba-publicar-t0046.py`, `scripts/prueba-aprobar-t0046.py`); WF31 lo llama al aprobar. Sin publicar nada en Instagram. Falta la publicación real y el despliegue a producción (crear la credencial con `scripts/instagram-credencial.py prod`, `deploy-n8n.sh` y `deploy-workflows.sh`).
-
-**Definition of done:**
-- [x] Credencial Custom Auth comprobada (cabecera y firma aceptadas por Meta; dominio restringido; sin secretos en las ejecuciones)
-- [ ] Una publicación real en `letiende_parkway`, con el visto bueno del usuario
-- [x] Aprobar dos veces no publica dos veces (probado con simulacro y por el router)
-
----
-
-## Tarea 2 — T-0047 — [FASE 5]: Errores y reintentos de la publicación
+## Tarea 1 — T-0047 — [FASE 5]: Errores y reintentos de la publicación
 
 **Origen:** `docs/fase5-diseno-instagram.md` §3 y §4 (tarea 5 del diseño); regla A07 de `CLAUDE.md`: ningún 401 de una red social se silencia.
 
@@ -54,10 +29,30 @@
 
 ---
 
+## Tarea 2 — T-0048 — [FASE 5]: Aviso si el token de Instagram deja de ser válido
+
+**Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 6 del diseño). El token no vence, pero se puede revocar; reemplaza al refresco.
+
+**Archivos:**
+- Workflow nuevo con cron diario (o un paso en `21-reintentar-pendientes.json`)
+- `docs/tech-specs.md`, `docs/security.md`
+
+**Qué hacer:**
+1. Chequeo diario con `debug_token` (o una lectura barata de la cuenta) usando la credencial «Instagram Meta SGCD».
+2. Si el token deja de ser válido: `error_log` `meta_auth` y alerta a `TELEGRAM_ADMIN_CHAT_ID`, sin silenciarla (regla A07).
+3. Probar en dev con un token inválido, sin publicar.
+
+**Definition of done:**
+- [ ] Alerta probada con un token inválido
+- [ ] Sin token ni firma en los datos de ejecución
+
+---
+
 ## Historial de tareas
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-18 | T-0046 | Publicar en Instagram al aprobar | `40-publicar-instagram.json` (21 nodos): valida la pieza (imagen de Cloudinary, caption sin `**` ni `__`, 2.200 caracteres, 30 hashtags, 20 menciones), la reclama con un PATCH condicional `approved` → `publishing`, crea el contenedor, espera a que Meta lo acepte (hasta 12 consultas de 10 s), publica, guarda `instagram_post_id` y `published_at`, y avisa al grupo con el enlace. Falla cerrado: solo `SGCD_INSTAGRAM_PUBLISH_MODE=live` publica; en `dry_run` cierra el paso como `skipped` y devuelve la pieza a `approved`. Credencial Custom Auth «Instagram Meta SGCD» (`scripts/instagram-credencial.py dev\|prod`), restringida a `graph.facebook.com`, sin token ni firma en las ejecuciones. WF31 llama a WF40 al aprobar. Probado en dev (`prueba-publicar-t0046.py`, `prueba-aprobar-t0046.py`): idempotencia, cola de 30 s, validaciones, token inválido, rechazo de Meta y caso ambiguo (pieza en `publishing` y alerta). **Publicación real el 2026-12-18** desde dev en modo `live` sobre una pieza aprobada (el usuario la borró de Instagram): `published`, ID guardado y aviso con enlace. **Desplegado a producción el 2026-12-18 en `dry_run`** (WF40 `NhIbWrYbii3Gp83V`, credencial `9mu7wfMVNfJZVvM9`); la aprobación por Telegram contra producción queda sin probar. Hallazgos: el bot real apunta a producción, no a dev; `INSTAGRAM_USER_ID` tenía otro valor (corregido por el usuario) y WF40 usa `SGCD_INSTAGRAM_ACCOUNT_ID`; WF05 sigue usando el token en el entorno de producción (pendiente de retirar). |
 | 2026-12-15 | T-0045 | Imagen recortada en la propuesta | `13-preparar-imagen.json` (13 nodos): descarga la foto de Telegram en el nodo (el token no sale de él) y la sube a Cloudinary con Basic auth como data URI, con transformación al subir (recorte al centro a 4:5 o 1,91:1 solo si sale de ese rango, JPEG, 1.440 px como máximo, transparencia en blanco) y `public_id` = `<carpeta>/<id de la pieza>`. Guarda `processed_urls.instagram` (sin migración) y el paso `prepare_image`. WF20 lo llama antes de WF10 (`cloudinary_http` es diferido, como Gemini); WF32 envía la imagen recortada; WF31 la borra al descartar (`destroy` con `invalidate`, fallo a `error_log` `cloudinary_destroy`). `SGCD_CLOUDINARY_FOLDER` (`sgcd-dev` en dev). `prueba-imagen-recortada-t0045.py` por el router de dev: todo bien con 6 casos (JPG vertical → 4:5, PNG horizontal → 1,91:1, WebP y PNG transparente cuadradas, JPG 4:5 y PNG 5:4 sin recorte), regenerar sin volver a subir y descartar con 404 en Cloudinary. Ejecuciones de WF13 sin token ni bytes de la imagen. Datos y carpetas de prueba borrados. **Desplegado a producción el 2026-12-15** (variable `SGCD_CLOUDINARY_FOLDER=sgcd`; WF13 creado con ID `BfXyEQEBnXtsVYyA`; WF20, WF31 y WF32 actualizados) y probado allí el 2026-12-16 con el mismo script (`prueba-imagen-recortada-t0045.py <router> sgcd`): todo bien y sin restos en Cloudinary ni Supabase. Un `.webp` enviado por Telegram llega como sticker y el router lo ignora (comportamiento previo, sin cambios; el equipo no usa WebP). |
 | 2026-12-15 | T-0044 | Captions en texto plano en toda la cadena | WF11 ya no pide «Le Tiende» en negrita; WF12 quita `**` y `__` (arreglo `formato`) y solo exige la mención; el router ignora las `entities` de Telegram; WF31 guarda la edición sin marcas; WF32 muestra el caption sin formato, también los guardados antes con marcas. Por el router de dev: `prueba-objeciones-t0039.py` 16 de 16 (casos de edición actualizados y uno nuevo con marcas a mano) y `prueba-texto-plano-t0044.py` 12 de 12 con Gemini real (libro, vinilo y teatro sin marcas y con la mención). Manual, comandos y flujo de revisión actualizados. Datos de prueba borrados. **Sin desplegar a producción.** |
 | 2026-12-15 | T-0043 | Verificación en vivo antes de la Fase 5 y CSP obligatoria | `live` autorizado (2026-12-08): 6 cumplen, LIVE-02 fallaba (CSP solo en modo de reporte); `report` con 0 fallas. Job `purge-personal-data` `succeeded` el 2026-12-08. CSP obligatoria con la política de n8n (`N8N_CONTENT_SECURITY_POLICY`), probada en dev con Chrome (0 violaciones) y desplegada en producción el 2026-12-15 (respaldo previo, 11 de 15 workflows activos, el usuario abrió los nodos Code de WF00 y WF31). `live` posterior: LIVE-02 en revisión por falta de `frame-ancestors`; añadida `frame-ancestors 'self'` (política escrita completa, probada en dev), pendiente de desplegar. Faceta `ai-agents` sin reactivar: la Fase 5 no añade agentes. |
