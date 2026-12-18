@@ -59,7 +59,7 @@ Los botones son:
 
 | Botón | Qué hace | Respuesta del bot |
 |---|---|---|
-| ✅ **Aprobar** | La pieza pasa a `approved`. Se bloquea si hay una objeción abierta | «✅ Contenido aprobado.» o «🚫 No se puede aprobar: hay una objeción abierta…» |
+| ✅ **Aprobar** | La pieza pasa a `approved` y se envía a Instagram (WF40). Se bloquea si hay una objeción abierta | «✅ Contenido aprobado. Lo envío a Instagram…» y después «📸 Publicado en Instagram» con el enlace, o «🚫 No se puede aprobar: hay una objeción abierta…». Con la publicación en modo de prueba: «🧪 Modo de prueba: … no publiqué» |
 | ✏️ **Editar** | Pide el nuevo caption de Instagram | «✏️ Escribe el nuevo caption para Instagram respondiendo a este mensaje.» |
 | 🔄 **Regenerar** | Pide a la IA una versión nueva y reenvía la propuesta | La nueva propuesta, con botones nuevos |
 | 💬 **Objetar** | Abre una objeción y pide su texto | «💬 Escribe tu objeción respondiendo a este mensaje.» |

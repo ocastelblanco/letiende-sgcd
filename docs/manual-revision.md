@@ -20,7 +20,7 @@ La imagen debe ser JPG, PNG o WebP de hasta 20 MB. Los videos todavía no se pro
 
 | Botón | Cuándo usarlo |
 |---|---|
-| ✅ **Aprobar** | El texto está bien como está. |
+| ✅ **Aprobar** | El texto está bien como está. El bot lo publica en Instagram y te manda el enlace. |
 | ✏️ **Editar** | Quieres cambiar el texto tú mismo. |
 | 🔄 **Regenerar** | El texto no sirve y quieres que la IA escriba otro. |
 | 💬 **Objetar** | Tienes un reparo y quieres que nadie apruebe hasta resolverlo. |

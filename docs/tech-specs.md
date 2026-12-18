@@ -258,12 +258,24 @@ ingested ──► processing ──► ready_for_review
 | Cloudflare R2 | ✅ Activo | Storage de videos (3 buckets con lifecycle) | `CF_ACCOUNT_ID`, `CF_R2_ACCESS_KEY_ID`, `CF_R2_SECRET_ACCESS_KEY`, `CF_R2_ENDPOINT` |
 | Supabase | ✅ Activo | Base de datos de negocio | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | AWS Lambda | ⚠️ Código listo, sin deploy | Procesamiento de video con FFmpeg | `AWS_REGION` (AWS CLI configurado localmente) |
-| Instagram Graph API | ❌ Futuro | Publicación directa de imágenes y reels | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_USER_ID` |
+| Instagram Graph API | ✅ Construido en dev (T-0046, WF40); en producción solo en modo de prueba | Publicación directa de imágenes (los reels vuelven con el video, Fase 6) | Credencial de n8n «Instagram Meta SGCD»; `SGCD_INSTAGRAM_ACCOUNT_ID`, `SGCD_INSTAGRAM_PUBLISH_MODE` (ver «Publicación en Instagram») |
 | YouTube Data API v3 | ❌ Futuro | Subida de videos y thumbnails | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN` |
 | TikTok Content Posting API | ⏳ Esperando aprobación | Publicación directa (Plan B: Telegram manual) | `TIKTOK_API_APPROVED=false`, `TIKTOK_ACCESS_TOKEN` |
 | Canva Connect API | ⏳ Esperando acceso beta | Autofill de plantillas de marca | `CANVA_API_KEY`, `CANVA_BRAND_TEMPLATE_IDS` |
 | Google Gemini Imagen 3 | ❌ Futuro | Generación de imágenes por IA | `GEMINI_API_KEY` (misma key) |
 | AWS Route 53 | ✅ Configurado | DNS de letiende.co | AWS CLI local configurado |
+
+### Publicación en Instagram (WF40, T-0046)
+
+`40 - Publicar en Instagram` (21 nodos) lo llama WF31 al aprobar (después de avisar «✅ Contenido aprobado. Lo envío a Instagram…»). Diseño y fuentes de Meta: `docs/fase5-diseno-instagram.md`.
+
+- **Cuenta y firma:** la cuenta destino es fija (`SGCD_INSTAGRAM_ACCOUNT_ID` en el compose: `letiende_parkway`), nunca sale de los datos de la pieza. El token y el `appsecret_proof` viven en una sola credencial **Custom Auth** («Instagram Meta SGCD», limitada al dominio `graph.facebook.com`) que `scripts/instagram-credencial.py dev|prod` crea o actualiza desde `credentials.env` (la firma es fija mientras no cambie el token). Los nodos HTTP la usan; ningún Code node toca el token ni la clave secreta, y no aparecen en los datos de ejecución.
+- **Flujo:** valida la pieza (`approved`, imagen recortada de Cloudinary, caption sin `**` ni `__`, ≤ 2.200 caracteres, ≤ 30 hashtags, ≤ 20 menciones) → reclama con un UPDATE condicional `approved → publishing` → espera lo que falte de 30 s desde la última publicación → `POST /{cuenta}/media` → consulta `status_code` cada 10 s (hasta 12 veces) → `POST /{cuenta}/media_publish` → guarda `instagram_post_id` y `published_at` (`published`) → `GET /{id}?fields=permalink` → avisa al grupo con el enlace.
+- **Idempotencia:** una pieza con `instagram_post_id` o ya `published` se omite sin llamar a Meta; dos ejecuciones simultáneas no la publican dos veces (solo una reclama); `media_publish` nunca se reintenta solo.
+- **Modo de prueba:** `SGCD_INSTAGRAM_PUBLISH_MODE`. Solo el valor exacto `live` publica; cualquier otro, o ninguno, es `dry_run` (crea el contenedor, espera `FINISHED`, no publica y devuelve la pieza a `approved`). Está en `dry_run` en dev y en producción.
+- **Un publicador a la vez:** si otra pieza está en `publishing` (con menos de 10 min), la nueva queda `approved` en cola y se avisa. Quien la recoge es el cron de T-0047.
+- **Fallos:** `error_log` (`workflow` = `40-publicar-instagram`; `error_type` = `meta_auth`, `meta_limit`, `meta_rejected`, `meta_http`, `meta_container_error`/`expired`/`timeout`, `validation`, `supabase`), aviso al administrador y, si Meta rechazó, la pieza pasa a `error`. Si la publicación pudo haberse hecho (Meta no respondió, o falló el guardado después de publicar) la pieza se queda en `publishing` y la alerta lo dice con el id: nadie debe reintentar sin revisar la cuenta. La clasificación fina y los reintentos son T-0047.
+- **Paso:** `pipeline_steps.step = publish_instagram` (`started` → `succeeded`, `failed` o `skipped` en modo de prueba). Sin migración: los estados `publishing`, `published` y `error` y las columnas `instagram_post_id` y `published_at` ya existían.
 
 ---
 
@@ -372,6 +384,7 @@ Las credenciales deben existir en la instancia n8n **antes** de importar los wor
 | `Supabase SGCD` | Header Auth | Name: `apikey` / Value: key | `$SUPABASE_SERVICE_ROLE_KEY` |
 | `Gemini SGCD` | Header Auth | Name: `x-goog-api-key` / Value: key | `$GEMINI_API_KEY` |
 | `Cloudinary SGCD` | HTTP Basic Auth | User: api_key / Password: api_secret | `$CLOUDINARY_API_KEY` / `$CLOUDINARY_API_SECRET` |
+| `Instagram Meta SGCD` | Custom Auth | `{"headers": {"Authorization": "Bearer <token>"}, "qs": {"appsecret_proof": "<firma>"}}`, solo `graph.facebook.com` | `$INSTAGRAM_ACCESS_TOKEN` y su firma con `$INSTAGRAM_APP_SECRET`; se crea con `scripts/instagram-credencial.py` |
 
 **Para crear:** `https://n8n.letiende.co/home/credentials` → "Add credential" → hacer clic en el **título** para editar el nombre (no en la pestaña Details).
 

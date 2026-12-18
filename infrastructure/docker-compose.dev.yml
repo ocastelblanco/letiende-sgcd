@@ -63,6 +63,10 @@ services:
       - CLOUDINARY_API_KEY=${CLOUDINARY_API_KEY}
       - CLOUDINARY_API_SECRET=${CLOUDINARY_API_SECRET}
       - SGCD_CLOUDINARY_FOLDER=sgcd-dev
+      # Publicación en Instagram (WF40, T-0046). Cuenta destino fija: letiende_parkway. El token y la firma viven en la credencial «Instagram Meta SGCD»
+      - SGCD_INSTAGRAM_ACCOUNT_ID=17841400295373580
+      # dry_run: crea el contenedor y comprueba que Meta lo acepta, pero NO publica. Solo «live» publica de verdad
+      - SGCD_INSTAGRAM_PUBLISH_MODE=dry_run
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - TELEGRAM_ADMIN_CHAT_ID=${TELEGRAM_ADMIN_CHAT_ID}
       - TELEGRAM_APPROVER_CHAT_ID=${TELEGRAM_APPROVER_CHAT_ID}
