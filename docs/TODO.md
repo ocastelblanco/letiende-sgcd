@@ -43,8 +43,10 @@
 2. Probarlo en dev sin publicar nada.
 3. Retirar las tres variables de Instagram del compose de producción (`deploy-n8n.sh --apply`, solo con autorización explícita).
 
+**Avance (2026-12-18):** WF05 usa la credencial (`GET Instagram Insights` v27.0, sin `access_token` en la URL) y «Normalizar métricas Instagram» corta con `meta_auth` si Meta rechaza el token; el compose de producción ya no inyecta las cuatro variables de Instagram. Probado en dev con `scripts/prueba-metricas-t0050.py` (7 de 7, con los nodos reales en un workflow temporal). Falta desplegar a producción (WF05 y `deploy-n8n.sh --apply`), solo con autorización explícita. La lista de métricas queda para la Fase 7.
+
 **Definition of done:**
-- [ ] WF05 funciona con la credencial y sin las variables
+- [x] WF05 funciona con la credencial y sin las variables (probado en dev)
 - [ ] `docker inspect` del contenedor de producción ya no muestra el token ni la clave secreta
 - [ ] Sin token ni firma en los datos de ejecución
 

@@ -210,20 +210,37 @@
       "id": "get-ig-insights",
       "name": "GET Instagram Insights",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4,
+      "typeVersion": 4.2,
       "position": [
         1600,
         200
       ],
       "parameters": {
         "method": "GET",
-        "url": "=https://graph.facebook.com/v19.0/{{ $json.instagram_post_id }}/insights?metric=impressions,reach,likes,comments,shares,saved&access_token={{ $env.INSTAGRAM_ACCESS_TOKEN }}",
+        "url": "=https://graph.facebook.com/v27.0/{{ $json.instagram_post_id }}/insights",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "metric",
+              "value": "impressions,reach,likes,comments,shares,saved"
+            }
+          ]
+        },
         "options": {
           "response": {
             "response": {
               "neverError": true
             }
           }
+        }
+      },
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "MGbZ9bCmZVVYFTwv",
+          "name": "Instagram Meta SGCD"
         }
       }
     },
@@ -237,7 +254,7 @@
         200
       ],
       "parameters": {
-        "jsCode": "const item = $('tiene-instagram').first().json;\nconst raw = $input.first().json;\n\nconst metricMap = {};\nif (raw.data && Array.isArray(raw.data)) {\n  raw.data.forEach(m => { metricMap[m.name] = m.values?.[0]?.value || 0; });\n}\n\nreturn [{\n  json: {\n    content_item_id: item.id,\n    platform: 'instagram',\n    likes: metricMap.likes || 0,\n    comments: metricMap.comments || 0,\n    shares: metricMap.shares || 0,\n    views: metricMap.impressions || 0,\n    reach: metricMap.reach || 0,\n    impressions: metricMap.impressions || 0,\n    saves: metricMap.saved || 0,\n    raw_data: raw,\n    // pasar datos originales del item para el resumen final\n    _item: item\n  }\n}];"
+        "jsCode": "const item = $('tiene-instagram').first().json;\nconst raw = $input.first().json;\n\n// Un rechazo del token (401 o códigos 10, 102, 190, 200–299) nunca se silencia (OWASP A07): se corta con un error que el Error Trigger registra y avisa.\n// El resto de errores de Meta siguen dando ceros (revisar en la Fase 7, junto con la lista de métricas).\nconst e = raw.error;\nif (e && (Number(e.code) === 190 || [10, 102].includes(Number(e.code)) || (Number(e.code) >= 200 && Number(e.code) <= 299))) {\n  throw new Error(`meta_auth: Meta rechazó el token al pedir las métricas (código ${e.code}): ${String(e.message ?? 'sin detalle').slice(0, 200)}`);\n}\n\nconst metricMap = {};\nif (raw.data && Array.isArray(raw.data)) {\n  raw.data.forEach(m => { metricMap[m.name] = m.values?.[0]?.value || 0; });\n}\n\nreturn [{\n  json: {\n    content_item_id: item.id,\n    platform: 'instagram',\n    likes: metricMap.likes || 0,\n    comments: metricMap.comments || 0,\n    shares: metricMap.shares || 0,\n    views: metricMap.impressions || 0,\n    reach: metricMap.reach || 0,\n    impressions: metricMap.impressions || 0,\n    saves: metricMap.saved || 0,\n    raw_data: raw,\n    // pasar datos originales del item para el resumen final\n    _item: item\n  }\n}];"
       }
     },
     {

@@ -61,10 +61,8 @@ services:
       - SUPABASE_URL=${SUPABASE_URL}
       - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY}
-      - INSTAGRAM_APP_ID=${INSTAGRAM_APP_ID}
-      - INSTAGRAM_APP_SECRET=${INSTAGRAM_APP_SECRET}
-      - INSTAGRAM_ACCESS_TOKEN=${INSTAGRAM_ACCESS_TOKEN}
-      - INSTAGRAM_USER_ID=${INSTAGRAM_USER_ID}
+      # El token, la clave secreta y el ID de la app de Instagram ya NO se inyectan en n8n (T-0050): WF05 y WF40 usan la credencial «Instagram Meta SGCD»,
+      # que crea scripts/instagram-credencial.py desde credentials.env
       # Publicación en Instagram (WF40, T-0046). Cuenta destino fija: letiende_parkway. El token y la firma viven en la credencial «Instagram Meta SGCD»
       - SGCD_INSTAGRAM_ACCOUNT_ID=17841400295373580
       # dry_run: WF40 crea el contenedor pero NO publica. Solo «live» publica de verdad
