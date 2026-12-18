@@ -238,14 +238,14 @@ def principal():
     chequea('con otra pieza publicándose: queda en cola', r.get('skipped') is True and r.get('queued') is True and item(c)['status'] == 'approved', r)
     sb('PATCH', f'content_items?id=eq.{d}', {'status': 'approved'})
 
-    # 4. Validaciones: no tocan la pieza y dejan fila en error_log
+    # 4. Validaciones: la pieza pasa a error (nunca se podrá publicar; así el cron de reintentos no la repite) y dejan fila en error_log
     for nombre, kw in [('sin imagen recortada', {'sin_imagen': True}), ('caption de más de 2.200 caracteres', {'caption_instagram': 'x' * 2300, 'hashtags_instagram': []}),
                        ('más de 30 hashtags', {'hashtags_instagram': [f'h{i}' for i in range(31)]}), ('sin caption', {'caption_instagram': '  ', 'hashtags_instagram': []})]:
         v = pieza(**kw)
         r = llamar(real, v)
         e = errores(v)
-        chequea(f'validación ({nombre}): falla sin tocar la pieza y queda en error_log',
-                r.get('ok') is False and r.get('error_type') == 'validation' and item(v)['status'] == 'approved' and len(e) == 1, r)
+        chequea(f'validación ({nombre}): falla, la pieza pasa a error y queda en error_log',
+                r.get('ok') is False and r.get('error_type') == 'validation' and item(v)['status'] == 'error' and len(e) == 1, r)
 
     # 5. Ya publicada: no vuelve a publicarse y no llama a Meta
     h = pieza(status='published', instagram_post_id='17999999999999991', published_at='2026-01-01T00:00:00+00:00')
