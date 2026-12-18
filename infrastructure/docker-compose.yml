@@ -65,8 +65,8 @@ services:
       # que crea scripts/instagram-credencial.py desde credentials.env
       # Publicación en Instagram (WF40, T-0046). Cuenta destino fija: letiende_parkway. El token y la firma viven en la credencial «Instagram Meta SGCD»
       - SGCD_INSTAGRAM_ACCOUNT_ID=17841400295373580
-      # dry_run: WF40 crea el contenedor pero NO publica. Solo «live» publica de verdad
-      - SGCD_INSTAGRAM_PUBLISH_MODE=dry_run
+      # live: WF40 publica de verdad al aprobar (autorizado por el usuario el 2026-12-18). Cualquier otro valor (p. ej. dry_run) crea el contenedor pero NO publica
+      - SGCD_INSTAGRAM_PUBLISH_MODE=live
       - TIKTOK_API_APPROVED=${TIKTOK_API_APPROVED}
       - TIKTOK_CLIENT_KEY=${TIKTOK_CLIENT_KEY}
       - TIKTOK_CLIENT_SECRET=${TIKTOK_CLIENT_SECRET}
