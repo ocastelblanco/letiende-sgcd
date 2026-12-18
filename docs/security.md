@@ -81,6 +81,8 @@ Las excepciones de N8N-01 (webhook del router y workflows retirados) están en `
 
 - **T-0046, publicar en Instagram (2026-12-16):** el token y la firma viven solo en la credencial Custom Auth de n8n (limitada a `graph.facebook.com`; probado que n8n la niega a `example.com`) y no aparecen en los datos de ejecución ni en `error_log` (probado con token válido y con uno inválido). El token ya no está en el entorno del n8n de dev. Falla cerrado: sin `SGCD_INSTAGRAM_PUBLISH_MODE=live` no se publica. El `401` de Meta (`meta_auth`) deja fila en `error_log` y alerta al administrador. **Pendiente:** el compose de producción todavía inyecta `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_APP_ID` y `INSTAGRAM_APP_SECRET` (los usa WF05, métricas); retirarlos de ahí cuando WF05 pase a la credencial.
 
+- **T-0047, errores y reintentos de la publicación (2026-12-18):** ningún secreto nuevo: WF41 no toca el token (solo llama a WF40, que usa la credencial Custom Auth) y sus alertas enmascaran `access_token`, `appsecret_proof`, `Bearer` y el token del bot. Ningún 401 se silencia: `meta_auth` va directo a `error`, con fila en `error_log` y alerta, y nunca se reintenta. La publicación dudosa (Meta no respondió) nunca se reintenta sola, para no publicar dos veces. Riesgo conocido: dev y producción comparten Supabase, así que WF41 va inactivo en dev (su cron competiría con el de producción).
+
 **Siguiente verificación:** `verify` al terminar la tarea de publicar de la Fase 5 (tokens de Instagram y publicación real).
 
 ## 4. Riesgos aceptados

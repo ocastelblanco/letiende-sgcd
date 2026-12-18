@@ -41,12 +41,12 @@ Now a team member sends a photo to a Telegram bot. The system looks at the image
 | 0–1 | Backups, HTTPS (Caddy), n8n 2.41.x pinned, dev instance | ✅ Done |
 | 2 | Instrumentation (`pipeline_steps`) and golden-set evaluation | ✅ Done |
 | 3 | Image pipeline redesign (router, subworkflows, validators) | ✅ Done |
-| 4 | Team review, objections, deadlines, traceability | 🟡 In final testing (10 of 20 pieces reviewed) |
-| 5 | Automatic publishing to Instagram | ⏳ Next |
+| 4 | Team review, objections, deadlines, traceability | ✅ Done (25 pieces reviewed) |
+| 5 | Automatic publishing to Instagram | 🟡 In progress: publishing, retries and error handling built; token check and exit test pending |
 | 6 | Video | ⏳ Postponed (YouTube and TikTok captions return with it) |
 | 7 | Metrics and quota monitor | ⏳ Planned |
 
-Today the pipeline produces **Instagram captions only**, and the approval step ends in the `approved` state; publishing is still manual until Phase 5. See [`docs/plan-actualizacion.md`](docs/plan-actualizacion.md) for the full plan and exit criteria.
+Today the pipeline produces **Instagram captions only**. Approving a piece publishes it to Instagram (workflow 40) with automatic retries for transient failures (workflow 41); production still runs in a safe `dry_run` mode that creates the media container but does not publish, until the exit test of Phase 5. See [`docs/plan-actualizacion.md`](docs/plan-actualizacion.md) for the full plan and exit criteria.
 
 ## Contents
 
@@ -208,7 +208,7 @@ To report a vulnerability, contact the maintainers privately (see [Support](#sup
 ## Frequently Asked Questions (FAQ)
 
 1. **Can it publish to Instagram by itself?**
-   - Not yet. Approval ends in `approved`; automatic publishing is Phase 5.
+   - Built and tested, but not switched on in production yet. Approving a piece publishes it to the Instagram account; only `SGCD_INSTAGRAM_PUBLISH_MODE=live` publishes, any other value is a dry run. Transient failures retry up to 3 times, and a bad token or a rejection stops with an alert to the administrator.
 2. **Why only Instagram captions?**
    - YouTube and TikTok captions were suspended while the system handles images only; they return with video (Phase 6).
 3. **What happens if Gemini's daily quota runs out?**

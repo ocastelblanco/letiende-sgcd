@@ -63,6 +63,9 @@ Lo que más confunde:
 | «Esta propuesta era de prueba o ya no existe» | La pieza se borró. Ignórala. |
 | ⏰ Recordatorio a las 24 horas | La pieza lleva un día sin decisión. |
 | ⏸️ Pieza detenida a las 48 horas | Nadie decidió. Pulsa **🔓 Reabrir** (vuelve a revisión) o **❌ Descartar**. |
+| «✅ Contenido aprobado. Lo envío a Instagram…» y unos segundos después «📸 Publicado en Instagram» | Todo bien: la publicación tarda un poco porque Instagram debe preparar la imagen. El mensaje trae el enlace. |
+| «⏳ Hay otra publicación en curso» | Instagram recibe una pieza a la vez, con 30 segundos entre una y otra. Tu pieza espera su turno y se publica sola. |
+| Aprobaste y no llega el «📸 Publicado» | Si falló algo pasajero, el sistema lo reintenta solo hasta 3 veces (cada 15 minutos). Espera un rato antes de avisar. |
 
 Aprobar, editar o descartar es **seguro de repetir**: si algo se ve raro, mira el estado que te indica el bot antes de volver a pulsar.
 
@@ -70,6 +73,7 @@ Aprobar, editar o descartar es **seguro de repetir**: si algo se ve raro, mira e
 
 - El bot no responde después de unos minutos, o la propuesta nunca llega: avisa a Oliver. El sistema vuelve a intentar solo cuando el problema es la cuota de la IA, pero no siempre.
 - El texto salió en el idioma equivocado, inventó un dato o se equivocó de tema: **🔄 Regenerar**; si insiste, **✏️ Editar** y escríbelo tú.
-- Pulsaste algo por error: si fue Aprobar, todavía puedes **❌ Descartar** (también funciona con piezas aprobadas). Un Editar se corrige con otro Editar.
+- Pulsaste Aprobar por error: **aprobar publica en Instagram**. Si el mensaje «📸 Publicado en Instagram» ya llegó, el bot no puede borrarla; elimínala tú desde la app de Instagram. Si aún no llegó, avisa a Oliver cuanto antes. Un Editar se corrige con otro Editar.
+- Recibes «⚠️ No pude publicar este contenido en Instagram»: el administrador ya está avisado; no vuelvas a aprobar. Si la pieza queda en error, Oliver decide cómo seguir.
 
 Todo queda registrado: quién pulsó qué y cuándo. No es para vigilar a nadie, sirve para entender qué tan bien escribe la IA y qué hay que mejorar.

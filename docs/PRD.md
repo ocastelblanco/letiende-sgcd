@@ -45,7 +45,7 @@ Le Tiende es un centro cultural colombiano que reúne librería, café, bar, tea
 | Éxito de punta a punta | ≥ 95 % de piezas llegan a revisión sin intervención técnica | ❌ 0 de 26 en las pruebas de 2026 |
 | Costo del sistema | Cercano a USD 0/mes; Gemini sin facturación | ✅ Infraestructura gratuita; capacidad sin costo por calcular |
 | Capacidad sin costo | Piezas/semana máximas sin pagar Gemini, conocidas y vigiladas | ❌ Pendiente (plan §3) |
-| Publicación automática en Instagram | Una aprobación → publicado | ❌ Fase 5 (hoy: paquete manual por Telegram) |
+| Publicación automática en Instagram | Una aprobación → publicado | 🟡 Fase 5: construida y desplegada en modo de prueba (`dry_run`); falta la prueba de salida con 10 publicaciones reales |
 | Reporte semanal de rendimiento | Cada domingo | ❌ Fase 7 |
 
 ---

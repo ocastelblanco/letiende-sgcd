@@ -17,6 +17,9 @@ Grupo de Telegram
                                          ▲
 21 Reintentar pendientes (cron) ─────────┤  reprocesa piezas diferidas por cuota de Gemini
 22 Revisar plazos (cron) ────────────────┘  recordatorio a las 24 h, stalled a las 48 h
+
+31 (Aprobar) ──► 40 Publicar en Instagram ──► Meta (contenedor → media_publish) ──► aviso al grupo
+41 Reintentar publicaciones (cron) ──► 40   retoma piezas aprobadas tras un fallo pasajero
 ```
 
 | Workflow | Función |
@@ -31,6 +34,8 @@ Grupo de Telegram
 | `31 - Atender revisión` | Aplica Aprobar, Editar, Regenerar, Objetar, Resolver, Reabrir y Descartar. Ver [`review-flow.md`](review-flow.md). |
 | `21 - Reintentar pendientes` | Cron: reprocesa piezas en `processing` cuyo paso quedó en `waiting_quota`. |
 | `22 - Revisar plazos` | Cron: recordatorios y estado `stalled`. |
+| `40 - Publicar en Instagram` | Lo llama WF31 al aprobar: valida la pieza, la reclama (`approved` → `publishing`), crea el contenedor, espera a Meta, publica, guarda `instagram_post_id` y avisa al grupo. Solo `SGCD_INSTAGRAM_PUBLISH_MODE=live` publica. Detalle en [`tech-specs.md`](tech-specs.md). |
+| `41 - Reintentar publicaciones` | Cron cada 15 min: retoma las piezas aprobadas que WF40 dejó para reintentar (fallo pasajero o límite diario), con tope de 3 intentos y solo desde el 2026-12-19. |
 
 Los workflows `01`, `03` y `04` son heredados, están **inactivos** y figuran en `RETIRADOS` de `scripts/deploy-workflows.sh`. `02` (generación) y `05` (métricas) son anteriores al rediseño de la Fase 3 y siguen en la lista de despliegue; `05` cobrará sentido con la Fase 5.
 
