@@ -147,7 +147,7 @@ El mismo ejercicio se hace para Cloudinary (25 créditos/mes), R2 (10 GB) y Supa
 - Alerta si el token deja de ser válido (OWASP A07); ya no hay vencimiento que refrescar.
 - El paquete manual por Telegram queda como respaldo y sigue siendo el canal para TikTok y YouTube.
 
-**Avance (2026-12-18):** hechas la app y el token (T-0042), texto plano (T-0044), imagen recortada (T-0045), publicación al aprobar (T-0046, con una publicación real probada) y errores y reintentos (T-0047). Producción está desplegada en `dry_run`. Faltan el aviso si el token deja de ser válido (T-0048) y la prueba de salida.
+**Avance (2026-12-18):** hechas la app y el token (T-0042), texto plano (T-0044), imagen recortada (T-0045), publicación al aprobar (T-0046, con una publicación real probada), errores y reintentos (T-0047) y el chequeo diario del acceso (T-0048). Todo está desplegado en producción en `dry_run`. Falta la prueba de salida (T-0049).
 
 **Salida:** 10 publicaciones reales automáticas sin intervención y cero tokens vencidos sin alerta.
 

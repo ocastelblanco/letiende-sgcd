@@ -2,37 +2,15 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0049** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0050** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
 ---
 
-## Tarea 1 — T-0048 — [FASE 5]: Aviso si el token de Instagram deja de ser válido
+## Tarea 1 — T-0049 — [FASE 5]: Salida de la fase: 10 publicaciones reales y verificación OWASP
 
-**Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 6 del diseño). El token no vence, pero se puede revocar; reemplaza al refresco.
-
-**Archivos:**
-- Workflow nuevo con cron diario (o un paso en `21-reintentar-pendientes.json`)
-- `docs/tech-specs.md`, `docs/security.md`
-
-**Qué hacer:**
-1. Chequeo diario con `debug_token` (o una lectura barata de la cuenta) usando la credencial «Instagram Meta SGCD».
-2. Si el token deja de ser válido: `error_log` `meta_auth` y alerta a `TELEGRAM_ADMIN_CHAT_ID`, sin silenciarla (regla A07).
-3. Probar en dev con un token inválido, sin publicar.
-
-**Avance (2026-12-18):** WF42 (`42-comprobar-acceso-instagram.json`, 5 nodos, cron diario a las 8:00 de Bogotá) construido y probado en dev con `scripts/prueba-acceso-t0048.py` (10 comprobaciones: token válido, inválido con alerta y fila en `error_log`, fallo sin respuesta de Meta, cron y credencial). Usa `content_publishing_limit` por la credencial, no `debug_token`. Va inactivo en dev. Falta desplegarlo a producción (solo con autorización explícita).
-
-**Definition of done:**
-- [x] Alerta probada con un token inválido
-- [x] Sin token ni firma en los datos de ejecución
-- [ ] Desplegado a producción y primera ejecución del cron en `success`
-
----
-
-## Tarea 2 — T-0049 — [FASE 5]: Salida de la fase: 10 publicaciones reales y verificación OWASP
-
-**Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 7 del diseño) y `docs/plan-actualizacion.md` §4, Fase 5. Depende de T-0048.
+**Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 7 del diseño) y `docs/plan-actualizacion.md` §4, Fase 5. Las tareas T-0046 a T-0048 ya están desplegadas en `dry_run`.
 
 **Archivos:**
 - `docs/plan-actualizacion.md`, `docs/MEMORY.md`, `docs/security.md`
@@ -51,10 +29,32 @@
 
 ---
 
+## Tarea 2 — T-0050 — [FASE 5/7]: WF05 usa la credencial de Instagram y se retira el token del entorno de producción
+
+**Origen:** pendiente de `docs/security.md` (T-0046) y `docs/plan-actualizacion.md` Fase 7: «WF05 cobra sentido cuando existen IDs de publicación». Hoy el compose de producción sigue inyectando `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` en el entorno de n8n solo porque WF05 (métricas) los usa.
+
+**Archivos:**
+- `n8n-workflows/05-metricas-reporte-semanal.json` (o su nombre actual)
+- `infrastructure/docker-compose.yml` y `docker-compose.dev.yml`
+- `docs/security.md`, `docs/tech-specs.md`
+
+**Qué hacer:**
+1. Revisar qué llamadas hace WF05 y sustituirlas por nodos HTTP con la credencial «Instagram Meta SGCD» (sin token ni firma en Code nodes).
+2. Probarlo en dev sin publicar nada.
+3. Retirar las tres variables de Instagram del compose de producción (`deploy-n8n.sh --apply`, solo con autorización explícita).
+
+**Definition of done:**
+- [ ] WF05 funciona con la credencial y sin las variables
+- [ ] `docker inspect` del contenedor de producción ya no muestra el token ni la clave secreta
+- [ ] Sin token ni firma en los datos de ejecución
+
+---
+
 ## Historial de tareas
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-18 | T-0048 | Chequeo diario del acceso a Instagram | `42-comprobar-acceso-instagram.json` (5 nodos, cron diario a las 8:00 con la zona de Bogotá en los ajustes del workflow): lectura de solo lectura `GET /{cuenta}/content_publishing_limit` con la credencial «Instagram Meta SGCD»; si Meta la rechaza (401 o códigos 10, 102, 190, 200–299), fila `meta_auth` en `error_log` y alerta 🔑 al administrador, repetida cada día; otros fallos (límite, red, 5xx) alertan con texto suave tras 3 reintentos. No usa `debug_token` (habría metido la clave secreta de la app en n8n). `prueba-acceso-t0048.py` en dev: 10 de 10 (acceso válido, token inválido con alerta y sin secretos en ejecución ni `error_log`, fallo sin respuesta de Meta, cron y credencial). **Desplegado a producción el 2026-12-18** (respaldo `backups/2026-12-18_1311`; WF42 `8hVaS1eK29xjHXGH`, activo; su primera ejecución es el 2026-12-19 a las 8:00 y falta confirmarla). WF42 va inactivo en dev (alertas y datos compartidos). Gotchas: n8n 2.x no activa un workflow que llama a un subworkflow sin publicar; **gitleaks y GitGuardian marcaron `id-map.json` porque la clave del workflow llevaba «token»** (el hallazgo queda en el commit: hubo que rehacer el PR con el nombre `42-comprobar-acceso-instagram`). |
 | 2026-12-18 | T-0047 | Errores y reintentos de la publicación | WF40 distingue fallos pasajeros (`meta_http`, contenedor `ERROR`/`EXPIRED`/tiempo agotado: la pieza vuelve a `approved`, paso `failed`, tope de 3 intentos fallidos y luego `error` con alerta) del límite diario (paso `waiting_quota`, 60 min, sin gastar intentos) y de los definitivos (`meta_auth`, `meta_rejected`, validación: directo a `error`; la validación antes no cambiaba la pieza y el cron la habría repetido). Si Meta no respondió al publicar, la pieza sigue en `publishing` y nunca se reintenta sola. `41-reintentar-publicaciones.json` (5 nodos, cron de 15 min) retoma las aprobadas desde el 2026-12-19 0:00 UTC-05:00 (decisión del usuario), sin tocar pasos `skipped` ni `publishing`, y espera si hay una publicación en curso. Probado en dev: `prueba-reintentos-t0047.py` 14 de 14 (tres fallos pasajeros, tope de 3, límite sin pasar a `error`, rechazo, y el cron con 10 piezas en distintos estados) y `prueba-publicar-t0046.py` 30 de 30. **Desplegado a producción el 2026-12-18 en `dry_run`** (respaldo `backups/2026-12-18_1239`; WF41 `ainyBIi3jZuQWZ4N`; primera ejecución del cron en `success`). WF41 va inactivo en dev: dev y producción comparten datos y su cron competiría con el de producción. Documentación al día (README, arquitectura, operación, manual del equipo). |
 | 2026-12-18 | T-0046 | Publicar en Instagram al aprobar | `40-publicar-instagram.json` (21 nodos): valida la pieza (imagen de Cloudinary, caption sin `**` ni `__`, 2.200 caracteres, 30 hashtags, 20 menciones), la reclama con un PATCH condicional `approved` → `publishing`, crea el contenedor, espera a que Meta lo acepte (hasta 12 consultas de 10 s), publica, guarda `instagram_post_id` y `published_at`, y avisa al grupo con el enlace. Falla cerrado: solo `SGCD_INSTAGRAM_PUBLISH_MODE=live` publica; en `dry_run` cierra el paso como `skipped` y devuelve la pieza a `approved`. Credencial Custom Auth «Instagram Meta SGCD» (`scripts/instagram-credencial.py dev\|prod`), restringida a `graph.facebook.com`, sin token ni firma en las ejecuciones. WF31 llama a WF40 al aprobar. Probado en dev (`prueba-publicar-t0046.py`, `prueba-aprobar-t0046.py`): idempotencia, cola de 30 s, validaciones, token inválido, rechazo de Meta y caso ambiguo (pieza en `publishing` y alerta). **Publicación real el 2026-12-18** desde dev en modo `live` sobre una pieza aprobada (el usuario la borró de Instagram): `published`, ID guardado y aviso con enlace. **Desplegado a producción el 2026-12-18 en `dry_run`** (WF40 `NhIbWrYbii3Gp83V`, credencial `9mu7wfMVNfJZVvM9`); la aprobación por Telegram contra producción queda sin probar. Hallazgos: el bot real apunta a producción, no a dev; `INSTAGRAM_USER_ID` tenía otro valor (corregido por el usuario) y WF40 usa `SGCD_INSTAGRAM_ACCOUNT_ID`; WF05 sigue usando el token en el entorno de producción (pendiente de retirar). |
 | 2026-12-15 | T-0045 | Imagen recortada en la propuesta | `13-preparar-imagen.json` (13 nodos): descarga la foto de Telegram en el nodo (el token no sale de él) y la sube a Cloudinary con Basic auth como data URI, con transformación al subir (recorte al centro a 4:5 o 1,91:1 solo si sale de ese rango, JPEG, 1.440 px como máximo, transparencia en blanco) y `public_id` = `<carpeta>/<id de la pieza>`. Guarda `processed_urls.instagram` (sin migración) y el paso `prepare_image`. WF20 lo llama antes de WF10 (`cloudinary_http` es diferido, como Gemini); WF32 envía la imagen recortada; WF31 la borra al descartar (`destroy` con `invalidate`, fallo a `error_log` `cloudinary_destroy`). `SGCD_CLOUDINARY_FOLDER` (`sgcd-dev` en dev). `prueba-imagen-recortada-t0045.py` por el router de dev: todo bien con 6 casos (JPG vertical → 4:5, PNG horizontal → 1,91:1, WebP y PNG transparente cuadradas, JPG 4:5 y PNG 5:4 sin recorte), regenerar sin volver a subir y descartar con 404 en Cloudinary. Ejecuciones de WF13 sin token ni bytes de la imagen. Datos y carpetas de prueba borrados. **Desplegado a producción el 2026-12-15** (variable `SGCD_CLOUDINARY_FOLDER=sgcd`; WF13 creado con ID `BfXyEQEBnXtsVYyA`; WF20, WF31 y WF32 actualizados) y probado allí el 2026-12-16 con el mismo script (`prueba-imagen-recortada-t0045.py <router> sgcd`): todo bien y sin restos en Cloudinary ni Supabase. Un `.webp` enviado por Telegram llega como sticker y el router lo ignora (comportamiento previo, sin cambios; el equipo no usa WebP). |
