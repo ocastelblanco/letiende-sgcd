@@ -298,9 +298,9 @@ ingested ──► processing ──► ready_for_review
 
 ### Métricas de Instagram en WF05 (T-0050)
 
-El nodo «GET Instagram Insights» de `05 - Métricas y Reporte Semanal` ya no lleva `access_token` en la URL ni lee `INSTAGRAM_ACCESS_TOKEN` del entorno: usa la credencial Custom Auth «Instagram Meta SGCD» (`graph.facebook.com` v27.0), igual que WF40 y WF42. «Normalizar métricas Instagram» corta con `meta_auth` si Meta rechaza el token (el Error Trigger de WF05 lo registra); los demás errores de Meta siguen dando ceros. Con esto el compose de producción **ya no inyecta** `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN` ni `INSTAGRAM_USER_ID`: viven solo en `credentials.env` (para `scripts/instagram-credencial.py`) y dentro de la credencial cifrada de n8n.
+El nodo «GET Instagram Insights» de `05 - Métricas y Reporte Semanal` ya no lleva `access_token` en la URL ni lee `INSTAGRAM_ACCESS_TOKEN` del entorno: usa la credencial Custom Auth «Instagram Meta SGCD» (`graph.facebook.com` v27.0), igual que WF40 y WF42. «Normalizar métricas Instagram» corta con `meta_auth` si Meta rechaza el token (el Error Trigger de WF05 lo registra); los demás errores de Meta siguen dando ceros. Con esto el compose de producción (desplegado el 2026-12-18) **ya no inyecta** `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN` ni `INSTAGRAM_USER_ID`: viven solo en `credentials.env` (para `scripts/instagram-credencial.py`) y dentro de la credencial cifrada de n8n.
 
-**Pendiente de la Fase 7 (no es de T-0050):** la lista de métricas (`impressions`, `reach`, `likes`, `comments`, `shares`, `saved`) nunca se probó con una publicación real y `impressions` puede estar retirada en v27; hay que validarla con datos reales y decidir qué hacer con los errores de objeto, que hoy se convierten en ceros.
+**Pendiente de la Fase 7 (T-0051):** la lista de métricas (`impressions`, `reach`, `likes`, `comments`, `shares`, `saved`) nunca se probó con una publicación real y `impressions` puede estar retirada en v27; hay que validarla con datos reales y decidir qué hacer con los errores de objeto, que hoy se convierten en ceros.
 
 ### Chequeo diario del acceso (WF42, T-0048)
 
@@ -444,7 +444,7 @@ Las credenciales deben existir en la instancia n8n **antes** de importar los wor
 | `SUPABASE_SERVICE_ROLE_KEY` | Admin de Supabase (bypass RLS) | Docker Compose + n8n |
 | `CLOUDINARY_CLOUD_NAME` | `letiende` | Docker Compose + n8n |
 | `CF_R2_ENDPOINT` | https://424b011991022bd9f953ebc622e59f4f.r2.cloudflarestorage.com | Docker Compose + n8n |
-| `INSTAGRAM_ACCESS_TOKEN` | Publicar en Instagram (futuro) | Docker Compose (cuando se implemente) |
+| `INSTAGRAM_ACCESS_TOKEN` | Token de Instagram (usuario del sistema) | Solo `credentials.env` local y la credencial cifrada «Instagram Meta SGCD»; **no** se inyecta en el contenedor (T-0050) |
 | `YOUTUBE_REFRESH_TOKEN` | Publicar en YouTube (futuro) | Docker Compose (cuando se implemente) |
 | `TIKTOK_API_APPROVED` | Habilitar API TikTok | `false` por defecto |
 

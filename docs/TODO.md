@@ -2,7 +2,7 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0050** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0051** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
@@ -20,7 +20,7 @@
 1. Con el visto bueno del usuario, pasar producción a `live` y publicar 10 piezas reales aprobadas por el equipo, sin intervención en el camino (cada una con su enlace en el grupo y `instagram_post_id` guardado).
 2. Comprobar 0 tokens inválidos sin alerta y que los fallos pasajeros (si los hubo) se reintentaron solos.
 3. `verify` de la skill `owasp-security-verification` sobre lo construido en la Fase 5 y, si el usuario lo autoriza, `live`.
-4. Cerrar la fase en el plan y el README; decidir con el usuario qué pasa con WF05 (usa el token en el entorno).
+4. Cerrar la fase en el plan y el README. WF05 ya usa la credencial y el token salió del entorno de producción (T-0050); sus métricas se validan en T-0051 con una de estas publicaciones.
 
 **Definition of done:**
 - [ ] 10 publicaciones reales automáticas, sin intervención
@@ -29,26 +29,25 @@
 
 ---
 
-## Tarea 2 — T-0050 — [FASE 5/7]: WF05 usa la credencial de Instagram y se retira el token del entorno de producción
+## Tarea 2 — T-0051 — [FASE 7]: Validar las métricas de WF05 con una publicación real
 
-**Origen:** pendiente de `docs/security.md` (T-0046) y `docs/plan-actualizacion.md` Fase 7: «WF05 cobra sentido cuando existen IDs de publicación». Hoy el compose de producción sigue inyectando `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_APP_ID` e `INSTAGRAM_APP_SECRET` en el entorno de n8n solo porque WF05 (métricas) los usa.
+**Origen:** pendiente de T-0050 y `docs/plan-actualizacion.md` Fase 7: «WF05 cobra sentido cuando existen IDs de publicación». WF05 ya usa la credencial «Instagram Meta SGCD», pero su lista de métricas (`impressions`, `reach`, `likes`, `comments`, `shares`, `saved`) nunca se probó con una publicación real; en la prueba de T-0050 Meta respondió un error de objeto (`(#100) nonexisting field (insights)`) con un ID inexistente, y `impressions` puede estar retirada en v27.
+
+**Depende de:** T-0049 (necesita al menos una publicación real con `instagram_post_id`; sin ella solo se puede probar con un ID inexistente). No publiques nada para esta tarea.
 
 **Archivos:**
-- `n8n-workflows/05-metricas-reporte-semanal.json` (o su nombre actual)
-- `infrastructure/docker-compose.yml` y `docker-compose.dev.yml`
-- `docs/security.md`, `docs/tech-specs.md`
+- `n8n-workflows/05-metricas.json` (nodos «GET Instagram Insights» y «Normalizar métricas Instagram»)
+- `docs/tech-specs.md`, `docs/MEMORY.md`
 
 **Qué hacer:**
-1. Revisar qué llamadas hace WF05 y sustituirlas por nodos HTTP con la credencial «Instagram Meta SGCD» (sin token ni firma en Code nodes).
-2. Probarlo en dev sin publicar nada.
-3. Retirar las tres variables de Instagram del compose de producción (`deploy-n8n.sh --apply`, solo con autorización explícita).
-
-**Avance (2026-12-18):** WF05 usa la credencial (`GET Instagram Insights` v27.0, sin `access_token` en la URL) y «Normalizar métricas Instagram» corta con `meta_auth` si Meta rechaza el token; el compose de producción ya no inyecta las cuatro variables de Instagram. Probado en dev con `scripts/prueba-metricas-t0050.py` (7 de 7, con los nodos reales en un workflow temporal). Falta desplegar a producción (WF05 y `deploy-n8n.sh --apply`), solo con autorización explícita. La lista de métricas queda para la Fase 7.
+1. Con el ID de una publicación real de T-0049, consultar en dev (solo lectura) qué métricas acepta Meta v27 para una imagen del feed y cuáles están retiradas.
+2. Ajustar la lista de `metric` y el normalizador; decidir qué se hace con los errores de objeto (hoy se convierten en ceros sin aviso).
+3. Probar WF05 en dev con los nodos reales y desplegar a producción solo con autorización explícita.
 
 **Definition of done:**
-- [x] WF05 funciona con la credencial y sin las variables (probado en dev)
-- [ ] `docker inspect` del contenedor de producción ya no muestra el token ni la clave secreta
-- [ ] Sin token ni firma en los datos de ejecución
+- [ ] WF05 devuelve métricas reales (no ceros) para una publicación real
+- [ ] Un error de objeto de Meta deja rastro en `error_log` en lugar de ceros silenciosos
+- [ ] `docs/tech-specs.md` lista las métricas vigentes en v27
 
 ---
 
@@ -56,6 +55,7 @@
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-18 | T-0050 | WF05 con la credencial y token fuera del entorno | «GET Instagram Insights» de WF05 usa la credencial «Instagram Meta SGCD» (`graph.facebook.com` v27.0; la URL ya no lleva `access_token`, que antes quedaba en los datos de cada ejecución) y «Normalizar métricas Instagram» corta con `meta_auth` si Meta rechaza el token (antes un error se convertía en ceros sin aviso). El compose de producción ya no inyecta `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN` ni `INSTAGRAM_USER_ID`; quedan `SGCD_INSTAGRAM_ACCOUNT_ID` y `SGCD_INSTAGRAM_PUBLISH_MODE`. `prueba-metricas-t0050.py` en dev: 7 de 7 (con los nodos reales en un workflow temporal; token válido, token inválido y sin secretos en la ejecución). **Desplegado a producción el 2026-12-18** (respaldo `backups/2026-12-18_1321`; WF05 actualizado y activo; contenedor recreado con `healthz` 200 y 15 de 19 workflows activos). **Comprobado por el usuario en la VM:** `docker inspect` del contenedor solo muestra `SGCD_INSTAGRAM_*`, y las cuatro líneas se borraron del `.env` de la VM (con `compose config` válido y la copia destruida). Los respaldos locales de `backups/` conservan los valores (fuera de git, solo en el equipo del usuario, decisión suya de dejarlos). La lista de métricas de WF05 se valida en T-0051. |
 | 2026-12-18 | T-0048 | Chequeo diario del acceso a Instagram | `42-comprobar-acceso-instagram.json` (5 nodos, cron diario a las 8:00 con la zona de Bogotá en los ajustes del workflow): lectura de solo lectura `GET /{cuenta}/content_publishing_limit` con la credencial «Instagram Meta SGCD»; si Meta la rechaza (401 o códigos 10, 102, 190, 200–299), fila `meta_auth` en `error_log` y alerta 🔑 al administrador, repetida cada día; otros fallos (límite, red, 5xx) alertan con texto suave tras 3 reintentos. No usa `debug_token` (habría metido la clave secreta de la app en n8n). `prueba-acceso-t0048.py` en dev: 10 de 10 (acceso válido, token inválido con alerta y sin secretos en ejecución ni `error_log`, fallo sin respuesta de Meta, cron y credencial). **Desplegado a producción el 2026-12-18** (respaldo `backups/2026-12-18_1311`; WF42 `8hVaS1eK29xjHXGH`, activo; su primera ejecución es el 2026-12-19 a las 8:00 y falta confirmarla). WF42 va inactivo en dev (alertas y datos compartidos). Gotchas: n8n 2.x no activa un workflow que llama a un subworkflow sin publicar; **gitleaks y GitGuardian marcaron `id-map.json` porque la clave del workflow llevaba «token»** (el hallazgo queda en el commit: hubo que rehacer el PR con el nombre `42-comprobar-acceso-instagram`). |
 | 2026-12-18 | T-0047 | Errores y reintentos de la publicación | WF40 distingue fallos pasajeros (`meta_http`, contenedor `ERROR`/`EXPIRED`/tiempo agotado: la pieza vuelve a `approved`, paso `failed`, tope de 3 intentos fallidos y luego `error` con alerta) del límite diario (paso `waiting_quota`, 60 min, sin gastar intentos) y de los definitivos (`meta_auth`, `meta_rejected`, validación: directo a `error`; la validación antes no cambiaba la pieza y el cron la habría repetido). Si Meta no respondió al publicar, la pieza sigue en `publishing` y nunca se reintenta sola. `41-reintentar-publicaciones.json` (5 nodos, cron de 15 min) retoma las aprobadas desde el 2026-12-19 0:00 UTC-05:00 (decisión del usuario), sin tocar pasos `skipped` ni `publishing`, y espera si hay una publicación en curso. Probado en dev: `prueba-reintentos-t0047.py` 14 de 14 (tres fallos pasajeros, tope de 3, límite sin pasar a `error`, rechazo, y el cron con 10 piezas en distintos estados) y `prueba-publicar-t0046.py` 30 de 30. **Desplegado a producción el 2026-12-18 en `dry_run`** (respaldo `backups/2026-12-18_1239`; WF41 `ainyBIi3jZuQWZ4N`; primera ejecución del cron en `success`). WF41 va inactivo en dev: dev y producción comparten datos y su cron competiría con el de producción. Documentación al día (README, arquitectura, operación, manual del equipo). |
 | 2026-12-18 | T-0046 | Publicar en Instagram al aprobar | `40-publicar-instagram.json` (21 nodos): valida la pieza (imagen de Cloudinary, caption sin `**` ni `__`, 2.200 caracteres, 30 hashtags, 20 menciones), la reclama con un PATCH condicional `approved` → `publishing`, crea el contenedor, espera a que Meta lo acepte (hasta 12 consultas de 10 s), publica, guarda `instagram_post_id` y `published_at`, y avisa al grupo con el enlace. Falla cerrado: solo `SGCD_INSTAGRAM_PUBLISH_MODE=live` publica; en `dry_run` cierra el paso como `skipped` y devuelve la pieza a `approved`. Credencial Custom Auth «Instagram Meta SGCD» (`scripts/instagram-credencial.py dev\|prod`), restringida a `graph.facebook.com`, sin token ni firma en las ejecuciones. WF31 llama a WF40 al aprobar. Probado en dev (`prueba-publicar-t0046.py`, `prueba-aprobar-t0046.py`): idempotencia, cola de 30 s, validaciones, token inválido, rechazo de Meta y caso ambiguo (pieza en `publishing` y alerta). **Publicación real el 2026-12-18** desde dev en modo `live` sobre una pieza aprobada (el usuario la borró de Instagram): `published`, ID guardado y aviso con enlace. **Desplegado a producción el 2026-12-18 en `dry_run`** (WF40 `NhIbWrYbii3Gp83V`, credencial `9mu7wfMVNfJZVvM9`); la aprobación por Telegram contra producción queda sin probar. Hallazgos: el bot real apunta a producción, no a dev; `INSTAGRAM_USER_ID` tenía otro valor (corregido por el usuario) y WF40 usa `SGCD_INSTAGRAM_ACCOUNT_ID`; WF05 sigue usando el token en el entorno de producción (pendiente de retirar). |
