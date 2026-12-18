@@ -781,7 +781,7 @@ Antes de Fase 2, necesitas completar credenciales adicionales:
 
 - `GEMINI_API_KEY` (Google Cloud)
 - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_USER_ID`
+- `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN`, `INSTAGRAM_USER_ID` (solo en `credentials.env` local, para `scripts/instagram-credencial.py`; el compose ya no las inyecta, T-0050)
 - `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`
 
 Ver documento separado de Fase 2 para las instrucciones.
