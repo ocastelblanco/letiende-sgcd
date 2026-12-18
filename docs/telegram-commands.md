@@ -66,6 +66,14 @@ Los botones son:
 | ✔️ **Resolver objeción** | Cierra la objeción abierta | «✔️ Objeción resuelta por … Ya se puede aprobar.» |
 | ❌ **Descartar** | La pieza pasa a `discarded`, también si ya estaba aprobada, y se borra su imagen recortada de Cloudinary | «❌ Contenido descartado.» (si el borrado falla, lo dice y queda en `error_log`) |
 
+### Si la publicación falla
+
+Al aprobar, el bot responde «✅ Contenido aprobado. Lo envío a Instagram…». Si Instagram no la recibe a la primera:
+
+- **Fallo pasajero** (red, contenedor vencido, límite diario): no hay mensaje en el grupo; la pieza sigue `approved` y se reintenta sola a los 15 minutos (a la hora si fue el límite diario), hasta 3 veces. El administrador recibe «🔁» o «⏳». Si todo sale bien, el aviso «📸 Publicado en Instagram» llega después.
+- **Fallo definitivo** (token rechazado, Instagram rechaza la pieza, 3 intentos agotados): el grupo recibe «⚠️ No pude publicar este contenido en Instagram. Ya avisé al administrador.» y la pieza queda en `error`.
+- **Dudoso** (Instagram no respondió al publicar): no se reintenta; el administrador revisa la cuenta antes de decidir.
+
 ### Cómo editar
 
 1. Toca **✏️ Editar**.

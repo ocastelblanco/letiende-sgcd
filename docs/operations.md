@@ -23,7 +23,7 @@ docker compose -f infrastructure/docker-compose.dev.yml up -d     # n8n en http:
 docker compose -f infrastructure/docker-compose.dev.yml down       # detenerla
 ```
 
-Requiere Docker Desktop en marcha. Si la instancia queda vacía (por ejemplo, tras *Clean Data*), `python3 scripts/bootstrap-dev.py` la reconstruye: crea el owner, una API key nueva en `credentials.env`, importa los workflows con IDs nuevos (y los reescribe en `n8n-workflows/`) y deja inactivos los crons 21 y 22, porque dev comparte datos con producción. Los workflows se construyen con el servidor MCP `n8n-mcp` apuntando a desarrollo (`N8N_MCP_TARGET=dev`, ver `scripts/n8n-mcp.sh`) y se guardan como JSON en `n8n-workflows/`. Los JSON no llevan campos de solo lectura (`active`, `tags`, `staticData`, `meta`, `pinData`).
+Requiere Docker Desktop en marcha. Si la instancia queda vacía (por ejemplo, tras *Clean Data*), `python3 scripts/bootstrap-dev.py` la reconstruye: crea el owner, una API key nueva en `credentials.env`, importa los workflows con IDs nuevos (y los reescribe en `n8n-workflows/`) y deja inactivos los crons 21, 22 y 41, porque dev comparte datos con producción. Los workflows se construyen con el servidor MCP `n8n-mcp` apuntando a desarrollo (`N8N_MCP_TARGET=dev`, ver `scripts/n8n-mcp.sh`) y se guardan como JSON en `n8n-workflows/`. Los JSON no llevan campos de solo lectura (`active`, `tags`, `staticData`, `meta`, `pinData`).
 
 ## 3. Respaldo
 
@@ -93,6 +93,9 @@ Consume cuota de Gemini: se corre fuera del horario de operación. Las opciones 
 | «Esta propuesta era de prueba o ya no existe» | La pieza se borró; el bot quita los botones al pulsar uno |
 | `gemini_blocked` (HTTP 400 «copyright/recitation») | Gemini bloquea portadas con reseñas o textos largos. WF10 ya reintenta con un prompt estricto y luego con el modelo alterno; si falla igual, la pieza queda en `error` y quien la envió recibe el aviso |
 | 429 de Gemini | Normal al agotar la cuota diaria: el paso queda en `waiting_quota` y WF21 reintenta tras el reinicio (02:00–03:00 en Bogotá) |
+| `meta_auth` (WF40, token de Instagram rechazado) | Alerta 🔑 al administrador y la pieza queda en `error`. Genera un token nuevo, actualiza `credentials.env` y corre `python3 scripts/instagram-credencial.py prod` |
+| `meta_limit`, `meta_http`, `meta_container_*` (WF40) | Fallos pasajeros: la pieza vuelve a `approved` y WF41 la retoma a los 15 min (60 min si fue el límite diario), hasta 3 intentos fallidos; al tercero pasa a `error` con alerta |
+| `publish_ambiguous` o «la pieza SÍ se publicó» (WF40) | La pieza queda en `publishing` y **nunca se reintenta sola**: revisa `@letiende_parkway`. Si se publicó, guarda su `instagram_post_id` a mano y pásala a `published`; si no, devuélvela a `approved` |
 | `unauthorized_user` en `error_log` | Alguien fuera de `TELEGRAM_ALLOWED_USER_IDS` pulsó un botón; revisa si hay que autorizarlo |
 | Webhook de Telegram con otra URL | Solo el router debe tenerlo; los workflows 01 y 03 deben estar inactivos |
 

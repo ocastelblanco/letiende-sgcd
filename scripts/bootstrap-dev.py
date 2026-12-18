@@ -8,7 +8,8 @@ Hace, en orden:
   4. reescribe los IDs de dev en n8n-workflows/*.json y en id-map.json para que apunten a los nuevos;
   5. los activa, salvo los crons 21 y 22: dev comparte Supabase y Telegram con producción y los crons actuarían sobre piezas reales.
 
-Los workflows de este proyecto no usan credenciales de n8n (todo va por $env), así que no hay credenciales que crear.
+Los workflows de este proyecto usan $env, salvo WF40, que usa la credencial «Instagram Meta SGCD». Tras reconstruir dev hay que correr
+`python3 scripts/instagram-credencial.py dev` y poner el ID nuevo de esa credencial en WF40 y en `id-map.json` (las credenciales no se importan con los workflows).
 Los secretos se leen de credentials.env; nunca se pasan como argumento ni se imprimen.
 
 Uso: python3 scripts/bootstrap-dev.py
@@ -27,9 +28,10 @@ HOST = 'http://127.0.0.1:5678'
 EMAIL = 'dev@letiende.local'
 PASSWORD = os.environ['N8N_DEV_OWNER_PASSWORD']
 # Subworkflows primero: cada uno debe existir antes de que otro lo referencie
-ORDEN = ['10-extraer-visual', '11-redactar-captions', '12-validar-captions', '32-enviar-revision', '20-procesar-pieza',
-         '30-recibir-pieza', '31-atender-revision', '21-reintentar-pendientes', '22-revisar-plazos', '00-router-telegram']
-NO_ACTIVAR = {'21-reintentar-pendientes', '22-revisar-plazos'}
+ORDEN = ['10-extraer-visual', '11-redactar-captions', '12-validar-captions', '13-preparar-imagen', '40-publicar-instagram', '41-reintentar-publicaciones',
+         '32-enviar-revision', '20-procesar-pieza', '30-recibir-pieza', '31-atender-revision', '21-reintentar-pendientes', '22-revisar-plazos',
+         '00-router-telegram']
+NO_ACTIVAR = {'21-reintentar-pendientes', '22-revisar-plazos', '41-reintentar-publicaciones'}
 
 jar = http.cookiejar.CookieJar()
 abre = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))

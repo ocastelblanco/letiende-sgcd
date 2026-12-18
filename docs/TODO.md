@@ -2,34 +2,13 @@
 
 > Siempre exactamente **2 tareas atómicas**. Al completar una, eliminarla, moverla al historial y calcular la siguiente prioritaria según `docs/plan-actualizacion.md` y `docs/MEMORY.md`.
 >
-> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0048** (T-0036 está reservada para la limpieza final del backlog).
+> Cada tarea lleva un `trace_id` con formato `T-NNNN` (correlativo, nunca se reutiliza). Es el que referencian los eventos de `metrics/events/`. Último asignado: **T-0049** (T-0036 está reservada para la limpieza final del backlog).
 
 **Fase activa:** Fase 5 — Publicación automática en Instagram (Fase 4 cerrada el 2026-12-07) (ver `docs/plan-actualizacion.md` §4).
 
 ---
 
-## Tarea 1 — T-0047 — [FASE 5]: Errores y reintentos de la publicación
-
-**Origen:** `docs/fase5-diseno-instagram.md` §3 y §4 (tarea 5 del diseño); regla A07 de `CLAUDE.md`: ningún 401 de una red social se silencia.
-
-**Archivos:**
-- `n8n-workflows/40-publicar-instagram.json` (ramas de error)
-- `n8n-workflows/21-reintentar-pendientes.json` o un cron propio para las piezas `approved` pendientes
-- `docs/tech-specs.md`
-
-**Qué hacer:**
-1. Clasificar las respuestas de Meta: `401` o token inválido, contenedor `ERROR` o `EXPIRED`, límite diario (`content_publishing_limit`) y fallos pasajeros.
-2. Cada fallo: `error_log`, alerta a `TELEGRAM_ADMIN_CHAT_ID` y estado de la pieza (`error`, o pendiente de reintento si es pasajero), con espera de 30 s entre publicaciones.
-3. Probar en dev cada rama con respuestas simuladas o un token inválido, sin publicar.
-
-**Definition of done:**
-- [ ] Cada tipo de fallo deja fila en `error_log` y alerta
-- [ ] Un fallo pasajero se reintenta solo, con tope de intentos
-- [ ] Ningún contenedor `EXPIRED` o `ERROR` se reutiliza
-
----
-
-## Tarea 2 — T-0048 — [FASE 5]: Aviso si el token de Instagram deja de ser válido
+## Tarea 1 — T-0048 — [FASE 5]: Aviso si el token de Instagram deja de ser válido
 
 **Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 6 del diseño). El token no vence, pero se puede revocar; reemplaza al refresco.
 
@@ -48,10 +27,32 @@
 
 ---
 
+## Tarea 2 — T-0049 — [FASE 5]: Salida de la fase: 10 publicaciones reales y verificación OWASP
+
+**Origen:** `docs/fase5-diseno-instagram.md` §4 (tarea 7 del diseño) y `docs/plan-actualizacion.md` §4, Fase 5. Depende de T-0048.
+
+**Archivos:**
+- `docs/plan-actualizacion.md`, `docs/MEMORY.md`, `docs/security.md`
+- Producción: `SGCD_INSTAGRAM_PUBLISH_MODE` (solo con autorización explícita del usuario)
+
+**Qué hacer:**
+1. Con el visto bueno del usuario, pasar producción a `live` y publicar 10 piezas reales aprobadas por el equipo, sin intervención en el camino (cada una con su enlace en el grupo y `instagram_post_id` guardado).
+2. Comprobar 0 tokens inválidos sin alerta y que los fallos pasajeros (si los hubo) se reintentaron solos.
+3. `verify` de la skill `owasp-security-verification` sobre lo construido en la Fase 5 y, si el usuario lo autoriza, `live`.
+4. Cerrar la fase en el plan y el README; decidir con el usuario qué pasa con WF05 (usa el token en el entorno).
+
+**Definition of done:**
+- [ ] 10 publicaciones reales automáticas, sin intervención
+- [ ] 0 tokens inválidos sin alerta
+- [ ] `verify` OWASP sin fallas abiertas de la Fase 5
+
+---
+
 ## Historial de tareas
 
 | Fecha | trace_id | Tarea | Resultado |
 |---|---|---|---|
+| 2026-12-18 | T-0047 | Errores y reintentos de la publicación | WF40 distingue fallos pasajeros (`meta_http`, contenedor `ERROR`/`EXPIRED`/tiempo agotado: la pieza vuelve a `approved`, paso `failed`, tope de 3 intentos fallidos y luego `error` con alerta) del límite diario (paso `waiting_quota`, 60 min, sin gastar intentos) y de los definitivos (`meta_auth`, `meta_rejected`, validación: directo a `error`; la validación antes no cambiaba la pieza y el cron la habría repetido). Si Meta no respondió al publicar, la pieza sigue en `publishing` y nunca se reintenta sola. `41-reintentar-publicaciones.json` (5 nodos, cron de 15 min) retoma las aprobadas desde el 2026-12-19 0:00 UTC-05:00 (decisión del usuario), sin tocar pasos `skipped` ni `publishing`, y espera si hay una publicación en curso. Probado en dev: `prueba-reintentos-t0047.py` 14 de 14 (tres fallos pasajeros, tope de 3, límite sin pasar a `error`, rechazo, y el cron con 10 piezas en distintos estados) y `prueba-publicar-t0046.py` 30 de 30. **Desplegado a producción el 2026-12-18 en `dry_run`** (respaldo `backups/2026-12-18_1239`; WF41 `ainyBIi3jZuQWZ4N`; primera ejecución del cron en `success`). WF41 va inactivo en dev: dev y producción comparten datos y su cron competiría con el de producción. Documentación al día (README, arquitectura, operación, manual del equipo). |
 | 2026-12-18 | T-0046 | Publicar en Instagram al aprobar | `40-publicar-instagram.json` (21 nodos): valida la pieza (imagen de Cloudinary, caption sin `**` ni `__`, 2.200 caracteres, 30 hashtags, 20 menciones), la reclama con un PATCH condicional `approved` → `publishing`, crea el contenedor, espera a que Meta lo acepte (hasta 12 consultas de 10 s), publica, guarda `instagram_post_id` y `published_at`, y avisa al grupo con el enlace. Falla cerrado: solo `SGCD_INSTAGRAM_PUBLISH_MODE=live` publica; en `dry_run` cierra el paso como `skipped` y devuelve la pieza a `approved`. Credencial Custom Auth «Instagram Meta SGCD» (`scripts/instagram-credencial.py dev\|prod`), restringida a `graph.facebook.com`, sin token ni firma en las ejecuciones. WF31 llama a WF40 al aprobar. Probado en dev (`prueba-publicar-t0046.py`, `prueba-aprobar-t0046.py`): idempotencia, cola de 30 s, validaciones, token inválido, rechazo de Meta y caso ambiguo (pieza en `publishing` y alerta). **Publicación real el 2026-12-18** desde dev en modo `live` sobre una pieza aprobada (el usuario la borró de Instagram): `published`, ID guardado y aviso con enlace. **Desplegado a producción el 2026-12-18 en `dry_run`** (WF40 `NhIbWrYbii3Gp83V`, credencial `9mu7wfMVNfJZVvM9`); la aprobación por Telegram contra producción queda sin probar. Hallazgos: el bot real apunta a producción, no a dev; `INSTAGRAM_USER_ID` tenía otro valor (corregido por el usuario) y WF40 usa `SGCD_INSTAGRAM_ACCOUNT_ID`; WF05 sigue usando el token en el entorno de producción (pendiente de retirar). |
 | 2026-12-15 | T-0045 | Imagen recortada en la propuesta | `13-preparar-imagen.json` (13 nodos): descarga la foto de Telegram en el nodo (el token no sale de él) y la sube a Cloudinary con Basic auth como data URI, con transformación al subir (recorte al centro a 4:5 o 1,91:1 solo si sale de ese rango, JPEG, 1.440 px como máximo, transparencia en blanco) y `public_id` = `<carpeta>/<id de la pieza>`. Guarda `processed_urls.instagram` (sin migración) y el paso `prepare_image`. WF20 lo llama antes de WF10 (`cloudinary_http` es diferido, como Gemini); WF32 envía la imagen recortada; WF31 la borra al descartar (`destroy` con `invalidate`, fallo a `error_log` `cloudinary_destroy`). `SGCD_CLOUDINARY_FOLDER` (`sgcd-dev` en dev). `prueba-imagen-recortada-t0045.py` por el router de dev: todo bien con 6 casos (JPG vertical → 4:5, PNG horizontal → 1,91:1, WebP y PNG transparente cuadradas, JPG 4:5 y PNG 5:4 sin recorte), regenerar sin volver a subir y descartar con 404 en Cloudinary. Ejecuciones de WF13 sin token ni bytes de la imagen. Datos y carpetas de prueba borrados. **Desplegado a producción el 2026-12-15** (variable `SGCD_CLOUDINARY_FOLDER=sgcd`; WF13 creado con ID `BfXyEQEBnXtsVYyA`; WF20, WF31 y WF32 actualizados) y probado allí el 2026-12-16 con el mismo script (`prueba-imagen-recortada-t0045.py <router> sgcd`): todo bien y sin restos en Cloudinary ni Supabase. Un `.webp` enviado por Telegram llega como sticker y el router lo ignora (comportamiento previo, sin cambios; el equipo no usa WebP). |
 | 2026-12-15 | T-0044 | Captions en texto plano en toda la cadena | WF11 ya no pide «Le Tiende» en negrita; WF12 quita `**` y `__` (arreglo `formato`) y solo exige la mención; el router ignora las `entities` de Telegram; WF31 guarda la edición sin marcas; WF32 muestra el caption sin formato, también los guardados antes con marcas. Por el router de dev: `prueba-objeciones-t0039.py` 16 de 16 (casos de edición actualizados y uno nuevo con marcas a mano) y `prueba-texto-plano-t0044.py` 12 de 12 con Gemini real (libro, vinilo y teatro sin marcas y con la mención). Manual, comandos y flujo de revisión actualizados. Datos de prueba borrados. **Sin desplegar a producción.** |

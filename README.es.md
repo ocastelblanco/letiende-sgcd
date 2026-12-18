@@ -41,12 +41,12 @@ Ahora una persona del equipo envía una foto a un bot de Telegram. El sistema mi
 | 0–1 | Respaldos, HTTPS (Caddy), n8n 2.41.x fijado, instancia de desarrollo | ✅ Lista |
 | 2 | Instrumentación (`pipeline_steps`) y evaluación con el set dorado | ✅ Lista |
 | 3 | Rediseño del flujo de imagen (router, subworkflows, validadores) | ✅ Lista |
-| 4 | Revisión en equipo, objeciones, plazos y trazabilidad | 🟡 En pruebas finales (10 de 20 piezas revisadas) |
-| 5 | Publicación automática en Instagram | ⏳ Sigue |
+| 4 | Revisión en equipo, objeciones, plazos y trazabilidad | ✅ Hecha (25 piezas revisadas) |
+| 5 | Publicación automática en Instagram | 🟡 En curso: publicación, reintentos y manejo de errores construidos; faltan el chequeo del token y la prueba de salida |
 | 6 | Video | ⏳ Aplazada (los captions de YouTube y TikTok vuelven con ella) |
 | 7 | Métricas y monitor de cuotas | ⏳ Prevista |
 
-Hoy el flujo genera **solo captions de Instagram** y la aprobación termina en el estado `approved`; la publicación sigue siendo manual hasta la Fase 5. El plan completo y sus criterios de salida están en [`docs/plan-actualizacion.md`](docs/plan-actualizacion.md).
+Hoy el flujo genera **solo captions de Instagram**. Aprobar una pieza la publica en Instagram (workflow 40), con reintentos automáticos ante fallos pasajeros (workflow 41); producción sigue en modo de prueba (`dry_run`), que crea el contenedor pero no publica, hasta la prueba de salida de la Fase 5. El plan completo y sus criterios de salida están en [`docs/plan-actualizacion.md`](docs/plan-actualizacion.md).
 
 ## Contenido
 
@@ -208,7 +208,7 @@ Para reportar una vulnerabilidad, escribe en privado a las personas mantenedoras
 ## Preguntas frecuentes
 
 1. **¿Ya publica solo en Instagram?**
-   - Todavía no. La aprobación termina en `approved`; la publicación automática es la Fase 5.
+   - Está construido y probado, pero aún no se activa en producción. Aprobar una pieza la publica en la cuenta de Instagram; solo `SGCD_INSTAGRAM_PUBLISH_MODE=live` publica, cualquier otro valor es una prueba. Los fallos pasajeros se reintentan hasta 3 veces, y un token inválido o un rechazo se detienen con alerta al administrador.
 2. **¿Por qué solo captions de Instagram?**
    - Los de YouTube y TikTok se suspendieron mientras el sistema procesa solo imágenes; vuelven con el video (Fase 6).
 3. **¿Qué pasa si se acaba la cuota diaria de Gemini?**

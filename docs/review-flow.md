@@ -49,6 +49,10 @@ WF22 (cron) revisa las piezas en `ready_for_review`. El plazo cuenta desde el ú
 
 ```
 ingested ─► processing ─► ready_for_review ─► approved ─► publishing ─► published   (WF40, T-0046)
+                                                   ▲            │
+                                                   └────────────┤ fallo pasajero o límite diario: vuelve a approved y WF41 la retoma (T-0047, hasta 3 intentos)
+                                                                ├─► error   token inválido, rechazo de Meta, validación o 3 intentos agotados
+                                                                └─► (se queda en publishing) Meta no respondió al publicar: solo una persona decide
                 │               │  ▲   │                      │
                 │               │  │   └─ 48 h ─► stalled ─ Reabrir ─┘
                 ▼               ▼  │
