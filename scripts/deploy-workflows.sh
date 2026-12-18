@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Despliega a producción los workflows de n8n-workflows/ (PUT por la API + reactivación).
-# Los 5 originales ya existen en producción (nunca se borra nada). Los nuevos (subworkflows 10, 11, 12, 13, 40, 20, 21, 22, 30, 31 y 32 y el router 00) se crean
+# Los 5 originales ya existen en producción (nunca se borra nada). Los nuevos (subworkflows 10, 11, 12, 13, 40, 41, 20, 21, 22, 30, 31 y 32 y el router 00) se crean
 # en orden la primera vez; su ID de producción queda en n8n-workflows/id-map.json y scripts/lib/remap-ids.py sustituye
 # en cada Execute Workflow el ID de dev por el de producción (falla si queda alguno). El 21 (cron) se despliega inactivo.
 #
@@ -53,7 +53,7 @@ WORKFLOWS="05-metricas:RxayCUeh3qCY2JIY"
 # WF02 se retiró el 2026-12-07 (auditoría OWASP): su webhook sgcd-generacion no tenía autenticación y WF20/WF11 ya hacen su trabajo
 RETIRADOS="01-ingesta:ZE5IjN2YzTX15Qm4 02-generacion:lF8QngxsBPpgta2G 03-revision:unOTijMfyurxMcB1 04-publicacion:4z8wU9qrV4rw5NC2"
 # archivos nuevos, en orden de dependencia (los subworkflows antes que quien los llama); NO_ACTIVAR se crea y se deja inactivo
-NEW_WORKFLOWS="10-extraer-visual 11-redactar-captions 12-validar-captions 13-preparar-imagen 40-publicar-instagram 32-enviar-revision 20-procesar-pieza 21-reintentar-pendientes 22-revisar-plazos 30-recibir-pieza 31-atender-revision 00-router-telegram"
+NEW_WORKFLOWS="10-extraer-visual 11-redactar-captions 12-validar-captions 13-preparar-imagen 40-publicar-instagram 41-reintentar-publicaciones 32-enviar-revision 20-procesar-pieza 21-reintentar-pendientes 22-revisar-plazos 30-recibir-pieza 31-atender-revision 00-router-telegram"
 NO_ACTIVAR=""
 EXISTENTES="$WORKFLOWS"
 READONLY="active tags staticData meta pinData versionId activeVersionId triggerCount shared isArchived description id"

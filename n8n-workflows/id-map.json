@@ -12,7 +12,8 @@
     "32-enviar-revision": "gqvjSbqHdigPIFN5",
     "22-revisar-plazos": "2ANzBvqB1R9xflc1",
     "13-preparar-imagen": "4gGIkLDzh83ePOO8",
-    "40-publicar-instagram": "oOVeJisbTGDQ5n58"
+    "40-publicar-instagram": "oOVeJisbTGDQ5n58",
+    "41-reintentar-publicaciones": "jVc2rplVYBbN2BkB"
   },
   "prod": {
     "10-extraer-visual": "F26dBcbB29IkWrcZ",
@@ -26,7 +27,8 @@
     "32-enviar-revision": "EzN8Hps2lo5Ali3c",
     "22-revisar-plazos": "juqPlA6sYhQjxA13",
     "13-preparar-imagen": "BfXyEQEBnXtsVYyA",
-    "40-publicar-instagram": "NhIbWrYbii3Gp83V"
+    "40-publicar-instagram": "NhIbWrYbii3Gp83V",
+    "41-reintentar-publicaciones": null
   },
   "credenciales": {
     "dev": {

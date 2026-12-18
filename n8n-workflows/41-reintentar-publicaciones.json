@@ -1,0 +1,176 @@
+{
+  "name": "41 - Reintentar publicaciones",
+  "nodes": [
+    {
+      "id": "c3a1e0b2-0041-4d2b-8f41-000000000001",
+      "name": "Cada 15 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        100,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0041-4d2b-8f41-000000000002",
+      "name": "Entrada manual",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        100,
+        400
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "c3a1e0b2-0041-4d2b-8f41-000000000003",
+      "name": "Buscar pendientes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        350,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Piezas aprobadas que Instagram no recibió por un fallo pasajero (T-0047). WF40 las devuelve a approved con su paso en failed o waiting_quota.\n// Solo se retoman las aprobadas desde DESDE (decisión del usuario, 2026-12-18): las anteriores nunca se publican solas.\n// Nunca toca piezas en publishing (si Meta no respondió, solo una persona decide) ni pasos skipped (modo de prueba).\nconst DESDE_POR_DEFECTO = '2026-12-19T05:00:00Z'; // 19 de diciembre de 2026, 0:00 UTC-05:00\nconst ESPERA_MIN = { failed: 15, waiting_quota: 60, sin_paso: 2 }; // minutos desde el último movimiento\nconst VENTANA_SIN_PASO_MIN = 60; // aprobada sin paso: solo en la hora siguiente (si no, un fallo de validación se repetiría)\nconst MAX_FALLIDOS = 3;\nconst entrada = $input.first()?.json ?? {};\nconst valido = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));\nconst desde = valido(entrada.desde) ? entrada.desde : DESDE_POR_DEFECTO; // «desde» y «max» solo llegan por la entrada manual (pruebas)\nconst max = Number.isInteger(entrada.max) && entrada.max > 0 ? Math.min(entrada.max, 10) : 2;\nconst base = `${$env.SUPABASE_URL}/rest/v1`;\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst headers = { apikey: key, Authorization: `Bearer ${key}` };\nconst get = (path, qs) => this.helpers.httpRequest({ method: 'GET', url: `${base}/${path}`, headers, json: true, qs, timeout: 30000 });\nconst now = Date.now();\nconst min = (ms) => (now - ms) / 60000;\n\n// Un publicador a la vez: si hay una pieza publicándose hace menos de 10 min, esta vuelta no hace nada\nconst busy = await get('content_items', { select: 'id', status: 'eq.publishing', updated_at: `gte.${new Date(now - 10 * 60e3).toISOString()}`, limit: 1 });\nif (busy.length) return [];\n\nconst piezas = await get('content_items', { select: 'id,updated_at', status: 'eq.approved', updated_at: `gte.${desde}`, order: 'updated_at.asc', limit: 100 });\nif (!piezas.length) return [];\nconst pasos = await get('pipeline_steps', {\n  select: 'content_item_id,attempt,status,finished_at', step: 'eq.publish_instagram',\n  content_item_id: `in.(${piezas.map((p) => p.id).join(',')})`, order: 'attempt.desc', limit: 1000 });\nconst porPieza = new Map();\nfor (const s of pasos) { if (!porPieza.has(s.content_item_id)) porPieza.set(s.content_item_id, { ultimo: s, fallidos: 0 }); if (s.status === 'failed') porPieza.get(s.content_item_id).fallidos++; }\n\nconst toca = [];\nfor (const p of piezas) {\n  const e = porPieza.get(p.id);\n  const edad = min(Date.parse(p.updated_at));\n  if (!e) { if (edad >= ESPERA_MIN.sin_paso && edad <= VENTANA_SIN_PASO_MIN) toca.push(p.id); continue; }\n  const { ultimo, fallidos } = e;\n  if (ultimo.status === 'failed' && fallidos < MAX_FALLIDOS && min(Date.parse(ultimo.finished_at)) >= ESPERA_MIN.failed) toca.push(p.id);\n  else if (ultimo.status === 'waiting_quota' && min(Date.parse(ultimo.finished_at)) >= ESPERA_MIN.waiting_quota) toca.push(p.id);\n  // started, skipped (modo de prueba) y succeeded no se retoman\n}\nreturn toca.slice(0, max).map((id) => ({ json: { content_item_id: id } }));\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0041-4d2b-8f41-000000000004",
+      "name": "Publicar pieza",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        600,
+        300
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "oOVeJisbTGDQ5n58"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "content_item_id": "={{ $json.content_item_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "content_item_id",
+              "displayName": "content_item_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0041-4d2b-8f41-000000000005",
+      "name": "Avisar a Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        550
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.telegram.org/bot{{ $env.TELEGRAM_BOT_TOKEN }}/sendMessage",
+        "authentication": "none",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $env.TELEGRAM_ADMIN_CHAT_ID, text: `⚠️ 41 - Reintentar publicaciones: ${String($json.error?.message ?? $json.error ?? 'error sin mensaje').replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***').replace(/(access_token|appsecret_proof)=[^&\\s]+/gi, '$1=***').slice(0, 500)}\\nEjecución: ${$execution.id}` }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Cada 15 minutos": {
+      "main": [
+        [
+          {
+            "node": "Buscar pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada manual": {
+      "main": [
+        [
+          {
+            "node": "Buscar pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar pendientes": {
+      "main": [
+        [
+          {
+            "node": "Publicar pieza",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar a Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Publicar pieza": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Avisar a Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -274,8 +274,27 @@ ingested ──► processing ──► ready_for_review
 - **Idempotencia:** una pieza con `instagram_post_id` o ya `published` se omite sin llamar a Meta; dos ejecuciones simultáneas no la publican dos veces (solo una reclama); `media_publish` nunca se reintenta solo.
 - **Modo de prueba:** `SGCD_INSTAGRAM_PUBLISH_MODE`. Solo el valor exacto `live` publica; cualquier otro, o ninguno, es `dry_run` (crea el contenedor, espera `FINISHED`, no publica y devuelve la pieza a `approved`). Está en `dry_run` en dev y en producción.
 - **Un publicador a la vez:** si otra pieza está en `publishing` (con menos de 10 min), la nueva queda `approved` en cola y se avisa. Quien la recoge es el cron de T-0047.
-- **Fallos:** `error_log` (`workflow` = `40-publicar-instagram`; `error_type` = `meta_auth`, `meta_limit`, `meta_rejected`, `meta_http`, `meta_container_error`/`expired`/`timeout`, `validation`, `supabase`), aviso al administrador y, si Meta rechazó, la pieza pasa a `error`. Si la publicación pudo haberse hecho (Meta no respondió, o falló el guardado después de publicar) la pieza se queda en `publishing` y la alerta lo dice con el id: nadie debe reintentar sin revisar la cuenta. La clasificación fina y los reintentos son T-0047.
+- **Fallos y reintentos (T-0047):** cada fallo deja fila en `error_log` (`workflow` = `40-publicar-instagram`; `error_type` = `meta_auth`, `meta_limit`, `meta_rejected`, `meta_http`, `meta_container_error`/`expired`/`timeout`, `validation`, `supabase`) y alerta al administrador. Qué pasa con la pieza:
+
+  | Tipo | Pieza | Paso | Reintento |
+  |---|---|---|---|
+  | `meta_http`, `meta_container_error`, `meta_container_expired`, `meta_container_timeout` (pasajeros) | vuelve a `approved` | `failed` | sí, hasta 3 intentos fallidos; al tercero pasa a `error` con alerta |
+  | `meta_limit` (límite diario o de llamadas) | vuelve a `approved` | `waiting_quota` | sí, tras 60 min; no gasta intentos |
+  | `meta_auth` (401 o token inválido), `meta_rejected` (otro 4xx) | `error` | `failed` | no |
+  | `validation` (sin caption, imagen ajena, caption largo) | `error` | sin paso (no se reclamó) | no |
+  | Meta no respondió al publicar, o falló el guardado tras publicar | se queda en `publishing` | `failed` (`publish_ambiguous` si es el caso) | **nunca**: solo una persona, tras revisar la cuenta |
+
+  Cada intento crea un contenedor nuevo; un contenedor `ERROR`, `EXPIRED` o en tiempo agotado jamás se reutiliza.
 - **Paso:** `pipeline_steps.step = publish_instagram` (`started` → `succeeded`, `failed` o `skipped` en modo de prueba). Sin migración: los estados `publishing`, `published` y `error` y las columnas `instagram_post_id` y `published_at` ya existían.
+
+### Reintentos de publicación (WF41, T-0047)
+
+`41 - Reintentar publicaciones` (cron cada 15 min, 5 nodos) retoma las piezas `approved` que WF40 dejó para reintentar y llama a WF40 para cada una (máximo 2 por vuelta; WF40 espacia las publicaciones 30 s).
+
+- **Fecha de corte:** solo retoma piezas aprobadas (`updated_at`) desde el **2026-12-19 0:00 UTC-05:00**, por decisión del usuario; las anteriores nunca se publican solas. Es la constante `DESDE_POR_DEFECTO` del nodo «Buscar pendientes»; la entrada manual acepta `desde` y `max` (solo para pruebas).
+- **Qué retoma:** último paso `failed` con más de 15 min y menos de 3 fallidos; último paso `waiting_quota` con más de 60 min; y una aprobada **sin paso** (el llamado inmediato de WF31 no llegó a reclamarla) con entre 2 y 60 min.
+- **Qué nunca toca:** piezas `publishing` (si Meta no respondió, decide una persona), pasos `skipped` (modo de prueba: en `dry_run` no hay bucle), `started` y `succeeded`. Si hay una pieza `publishing` con menos de 10 min, la vuelta no hace nada.
+- **Dev y producción comparten Supabase y la cuenta de Instagram:** WF41 queda **inactivo en dev** (solo se activa durante `prueba-reintentos-t0047.py`); si no, el cron de dev retomaría las piezas de producción y su modo de prueba escribiría un paso `skipped` que las dejaría fuera.
 
 ---
 
