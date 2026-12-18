@@ -28,10 +28,10 @@ HOST = 'http://127.0.0.1:5678'
 EMAIL = 'dev@letiende.local'
 PASSWORD = os.environ['N8N_DEV_OWNER_PASSWORD']
 # Subworkflows primero: cada uno debe existir antes de que otro lo referencie
-ORDEN = ['10-extraer-visual', '11-redactar-captions', '12-validar-captions', '13-preparar-imagen', '40-publicar-instagram', '41-reintentar-publicaciones',
+ORDEN = ['10-extraer-visual', '11-redactar-captions', '12-validar-captions', '13-preparar-imagen', '40-publicar-instagram', '41-reintentar-publicaciones', '42-comprobar-acceso-instagram',
          '32-enviar-revision', '20-procesar-pieza', '30-recibir-pieza', '31-atender-revision', '21-reintentar-pendientes', '22-revisar-plazos',
          '00-router-telegram']
-NO_ACTIVAR = {'21-reintentar-pendientes', '22-revisar-plazos', '41-reintentar-publicaciones'}
+NO_ACTIVAR = {'21-reintentar-pendientes', '22-revisar-plazos', '41-reintentar-publicaciones', '42-comprobar-acceso-instagram'}
 
 jar = http.cookiejar.CookieJar()
 abre = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
