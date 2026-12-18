@@ -26,12 +26,14 @@
     "32-enviar-revision": "EzN8Hps2lo5Ali3c",
     "22-revisar-plazos": "juqPlA6sYhQjxA13",
     "13-preparar-imagen": "BfXyEQEBnXtsVYyA",
-    "40-publicar-instagram": null
+    "40-publicar-instagram": "NhIbWrYbii3Gp83V"
   },
   "credenciales": {
     "dev": {
       "instagram": "MGbZ9bCmZVVYFTwv"
     },
-    "prod": {}
+    "prod": {
+      "instagram": "9mu7wfMVNfJZVvM9"
+    }
   }
 }
