@@ -1,0 +1,167 @@
+{
+  "name": "42 - Revisar token de Instagram",
+  "nodes": [
+    {
+      "id": "c3a1e0b2-0042-4d2b-8f42-000000000001",
+      "name": "Cada día a las 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        100,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0042-4d2b-8f42-000000000002",
+      "name": "Entrada manual",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        100,
+        400
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "c3a1e0b2-0042-4d2b-8f42-000000000003",
+      "name": "Consultar cuenta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        350,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.facebook.com/v27.0/{{ $env.SGCD_INSTAGRAM_ACCOUNT_ID }}/content_publishing_limit",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "quota_usage,config"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "MGbZ9bCmZVVYFTwv",
+          "name": "Instagram Meta SGCD"
+        }
+      }
+    },
+    {
+      "id": "c3a1e0b2-0042-4d2b-8f42-000000000004",
+      "name": "Evaluar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Una lectura barata y de solo lectura con la misma credencial que publica: si Meta la acepta, el token y la firma siguen válidos.\n// (debug_token pediría la clave secreta de la app en n8n; esta lectura no.) Cualquier otra cosa es un fallo y se alerta: nunca se silencia (OWASP A07).\nconst r = $input.first().json;\nlet b = r.body;\nif (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = null; } }\nconst http = Number(r.statusCode);\nif (http >= 200 && http < 300 && !b?.error) {\n  const d = b?.data?.[0] ?? {};\n  return [{ json: { ok: true, quota_usage: d.quota_usage ?? null, quota_total: d.config?.quota_total ?? null, checked_at: new Date().toISOString() } }];\n}\nconst err = b?.error ?? {};\nconst code = Number(err.code);\nlet type = 'meta_http';\nif (http === 401 || [10, 102, 190].includes(code) || (code >= 200 && code <= 299)) type = 'meta_auth';\nelse if ([4, 9, 17, 32, 613].includes(code)) type = 'meta_limit';\nelse if (http >= 400 && http < 500) type = 'meta_rejected';\nthrow new Error(`${type}: la comprobación diaria del token → HTTP ${http}, código ${code || '—'}: ${String(err.message ?? 'sin detalle').slice(0, 300)} (fbtrace ${String(err.fbtrace_id ?? '—').slice(0, 40)})`);\n"
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "c3a1e0b2-0042-4d2b-8f42-000000000005",
+      "name": "Alertar fallo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        550
+      ],
+      "parameters": {
+        "jsCode": "// Cualquier fallo del chequeo: fila en error_log y aviso al administrador. Enmascara tokens y firmas antes de escribir nada.\nconst raw = $input.first().json;\nconst mask = (s) => String(s)\n  .replace(/(access_token|appsecret_proof)=[^&\\s\"']+/gi, '$1=***')\n  .replace(/Bearer\\s+[A-Za-z0-9_.\\-]+/g, 'Bearer ***')\n  .replace(/bot\\d+:[A-Za-z0-9_-]+/g, 'bot***');\nconst rawMsg = (() => {\n  const e = raw.error ?? raw.message ?? raw;\n  if (typeof e === 'string') return e;\n  if (typeof e?.message === 'string' && e.message) return e.message;\n  // Un nodo HTTP que falla sin respuesta (red, tiempo agotado, dominio no permitido) entrega el error sin texto\n  return `la consulta a Meta falló sin respuesta ni detalle del error; revisa la ejecución ${$execution.id}`;\n})();\nconst message = mask(rawMsg).slice(0, 2000);\nconst prefix = (message.match(/^([a-z_]+):/) ?? [])[1];\nconst error_type = prefix ?? 'meta_http';\nconst attempt = async (fn) => { try { await fn(); return true; } catch (e) { return false; } };\nconst key = $env.SUPABASE_SERVICE_ROLE_KEY;\nconst logged = await attempt(() => this.helpers.httpRequest({ method: 'POST', url: `${$env.SUPABASE_URL}/rest/v1/error_log`, json: true, timeout: 30000,\n  headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },\n  body: { workflow: '42-revisar-token-instagram', content_item_id: null, error_type, error_message: message,\n    stack_trace: mask(JSON.stringify({ execution_id: $execution.id, error: raw.error ?? raw })).slice(0, 8000) } }));\nlet text;\nif (error_type === 'meta_auth') text = `🔑 42 - Token de Instagram: Meta lo rechazó y NO se podrá publicar hasta cambiarlo.\\n${message.slice(0, 300)}\\nGenera un token nuevo, actualiza credentials.env y corre scripts/instagram-credencial.py prod.`;\nelse if (error_type === 'meta_limit') text = `⏳ 42 - Token de Instagram: Meta limitó las llamadas y no pude comprobarlo hoy.\\n${message.slice(0, 300)}`;\nelse text = `⚠️ 42 - Token de Instagram: no pude comprobarlo (${error_type}). Puede ser pasajero; si se repite mañana, revisa.\\n${message.slice(0, 300)}\\nEjecución: ${$execution.id}`;\nconst alerted = await attempt(() => this.helpers.httpRequest({ method: 'POST', url: `https://api.telegram.org/bot${$env.TELEGRAM_BOT_TOKEN}/sendMessage`, json: true, timeout: 30000,\n  body: { chat_id: $env.TELEGRAM_ADMIN_CHAT_ID, text } }));\nreturn [{ json: { ok: false, error_type, error_message: message, logged, alerted } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Cada día a las 8:00": {
+      "main": [
+        [
+          {
+            "node": "Consultar cuenta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada manual": {
+      "main": [
+        [
+          {
+            "node": "Consultar cuenta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar cuenta": {
+      "main": [
+        [
+          {
+            "node": "Evaluar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alertar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar respuesta": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Alertar fallo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Bogota"
+  }
+}

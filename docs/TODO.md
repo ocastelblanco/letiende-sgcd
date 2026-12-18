@@ -21,9 +21,12 @@
 2. Si el token deja de ser válido: `error_log` `meta_auth` y alerta a `TELEGRAM_ADMIN_CHAT_ID`, sin silenciarla (regla A07).
 3. Probar en dev con un token inválido, sin publicar.
 
+**Avance (2026-12-18):** WF42 (`42-revisar-token-instagram.json`, 5 nodos, cron diario a las 8:00 de Bogotá) construido y probado en dev con `scripts/prueba-token-t0048.py` (10 comprobaciones: token válido, inválido con alerta y fila en `error_log`, fallo sin respuesta de Meta, cron y credencial). Usa `content_publishing_limit` por la credencial, no `debug_token`. Va inactivo en dev. Falta desplegarlo a producción (solo con autorización explícita).
+
 **Definition of done:**
-- [ ] Alerta probada con un token inválido
-- [ ] Sin token ni firma en los datos de ejecución
+- [x] Alerta probada con un token inválido
+- [x] Sin token ni firma en los datos de ejecución
+- [ ] Desplegado a producción y primera ejecución del cron en `success`
 
 ---
 
