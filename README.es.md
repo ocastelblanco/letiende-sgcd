@@ -42,7 +42,7 @@ Ahora una persona del equipo envía una foto a un bot de Telegram. El sistema mi
 | 2 | Instrumentación (`pipeline_steps`) y evaluación con el set dorado | ✅ Lista |
 | 3 | Rediseño del flujo de imagen (router, subworkflows, validadores) | ✅ Lista |
 | 4 | Revisión en equipo, objeciones, plazos y trazabilidad | ✅ Hecha (25 piezas revisadas) |
-| 5 | Publicación automática en Instagram | 🟡 En curso: publicación, reintentos y manejo de errores construidos; faltan el chequeo del token y la prueba de salida |
+| 5 | Publicación automática en Instagram | 🟡 En curso: publicación, reintentos, manejo de errores y chequeo diario del acceso desplegados en `dry_run`; falta la prueba de salida (10 publicaciones reales) |
 | 6 | Video | ⏳ Aplazada (los captions de YouTube y TikTok vuelven con ella) |
 | 7 | Métricas y monitor de cuotas | ⏳ Prevista |
 

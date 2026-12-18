@@ -42,7 +42,7 @@ Now a team member sends a photo to a Telegram bot. The system looks at the image
 | 2 | Instrumentation (`pipeline_steps`) and golden-set evaluation | ✅ Done |
 | 3 | Image pipeline redesign (router, subworkflows, validators) | ✅ Done |
 | 4 | Team review, objections, deadlines, traceability | ✅ Done (25 pieces reviewed) |
-| 5 | Automatic publishing to Instagram | 🟡 In progress: publishing, retries and error handling built; token check and exit test pending |
+| 5 | Automatic publishing to Instagram | 🟡 In progress: publishing, retries, error handling and a daily access check are deployed in `dry_run`; the exit test (10 real posts) is pending |
 | 6 | Video | ⏳ Postponed (YouTube and TikTok captions return with it) |
 | 7 | Metrics and quota monitor | ⏳ Planned |
 
