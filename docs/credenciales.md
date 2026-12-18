@@ -420,7 +420,7 @@ curl "https://graph.facebook.com/v19.0/{PAGE_ID}?fields=instagram_business_accou
 ```bash
 INSTAGRAM_APP_ID=        # Ejemplo: 1234567890123456
 INSTAGRAM_APP_SECRET=    # Ejemplo: abc123def456ghi789
-INSTAGRAM_ACCESS_TOKEN=  # Token de larga duración (60 días)
+INSTAGRAM_ACCESS_TOKEN=  # Token del usuario del sistema (sin vencimiento). Solo local: lo lee scripts/instagram-credencial.py; no se inyecta en n8n (T-0050)
 INSTAGRAM_USER_ID=       # Ejemplo: 17841400000000000
 ```
 

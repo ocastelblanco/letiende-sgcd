@@ -296,6 +296,12 @@ ingested ──► processing ──► ready_for_review
 - **Qué nunca toca:** piezas `publishing` (si Meta no respondió, decide una persona), pasos `skipped` (modo de prueba: en `dry_run` no hay bucle), `started` y `succeeded`. Si hay una pieza `publishing` con menos de 10 min, la vuelta no hace nada.
 - **Dev y producción comparten Supabase y la cuenta de Instagram:** WF41 queda **inactivo en dev** (solo se activa durante `prueba-reintentos-t0047.py`); si no, el cron de dev retomaría las piezas de producción y su modo de prueba escribiría un paso `skipped` que las dejaría fuera.
 
+### Métricas de Instagram en WF05 (T-0050)
+
+El nodo «GET Instagram Insights» de `05 - Métricas y Reporte Semanal` ya no lleva `access_token` en la URL ni lee `INSTAGRAM_ACCESS_TOKEN` del entorno: usa la credencial Custom Auth «Instagram Meta SGCD» (`graph.facebook.com` v27.0), igual que WF40 y WF42. «Normalizar métricas Instagram» corta con `meta_auth` si Meta rechaza el token (el Error Trigger de WF05 lo registra); los demás errores de Meta siguen dando ceros. Con esto el compose de producción **ya no inyecta** `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_ACCESS_TOKEN` ni `INSTAGRAM_USER_ID`: viven solo en `credentials.env` (para `scripts/instagram-credencial.py`) y dentro de la credencial cifrada de n8n.
+
+**Pendiente de la Fase 7 (no es de T-0050):** la lista de métricas (`impressions`, `reach`, `likes`, `comments`, `shares`, `saved`) nunca se probó con una publicación real y `impressions` puede estar retirada en v27; hay que validarla con datos reales y decidir qué hacer con los errores de objeto, que hoy se convierten en ceros.
+
 ### Chequeo diario del acceso (WF42, T-0048)
 
 `42 - Comprobar acceso a Instagram` (5 nodos, cron todos los días a las 8:00 en la zona de Bogotá, fijada en los ajustes del workflow) hace una lectura barata y de solo lectura con la misma credencial que publica: `GET /{cuenta}/content_publishing_limit?fields=quota_usage,config`. Si Meta la acepta, el token y la firma siguen válidos y el workflow termina sin ruido (devuelve `quota_usage` y `quota_total`).
