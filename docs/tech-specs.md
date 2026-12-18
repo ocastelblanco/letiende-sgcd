@@ -296,6 +296,15 @@ ingested ──► processing ──► ready_for_review
 - **Qué nunca toca:** piezas `publishing` (si Meta no respondió, decide una persona), pasos `skipped` (modo de prueba: en `dry_run` no hay bucle), `started` y `succeeded`. Si hay una pieza `publishing` con menos de 10 min, la vuelta no hace nada.
 - **Dev y producción comparten Supabase y la cuenta de Instagram:** WF41 queda **inactivo en dev** (solo se activa durante `prueba-reintentos-t0047.py`); si no, el cron de dev retomaría las piezas de producción y su modo de prueba escribiría un paso `skipped` que las dejaría fuera.
 
+### Chequeo diario del token (WF42, T-0048)
+
+`42 - Comprobar acceso a Instagram` (5 nodos, cron todos los días a las 8:00 en la zona de Bogotá, fijada en los ajustes del workflow) hace una lectura barata y de solo lectura con la misma credencial que publica: `GET /{cuenta}/content_publishing_limit?fields=quota_usage,config`. Si Meta la acepta, el token y la firma siguen válidos y el workflow termina sin ruido (devuelve `quota_usage` y `quota_total`).
+
+- **Por qué no `debug_token`:** pide la clave secreta de la app dentro de n8n. Esta lectura usa solo la credencial Custom Auth, así que ni el token ni la clave pasan por un Code node ni por los datos de ejecución.
+- **Fallos:** cualquier respuesta que no sea 2xx deja fila en `error_log` (`workflow` = `42-comprobar-acceso-instagram`) y alerta al administrador; nunca se silencia (regla A07). `meta_auth` (HTTP 401 o códigos 10, 102, 190, 200–299) lleva la alerta 🔑 «Meta lo rechazó y no se podrá publicar hasta cambiarlo»; `meta_limit` y los demás (`meta_http`, red) llevan una alerta suave, porque pueden ser pasajeros. La consulta se reintenta 3 veces antes de dar el fallo. Si el fallo persiste, la alerta se repite cada día.
+- **Qué no hace:** no cambia el estado de ninguna pieza ni reemplaza a WF40, que sigue alertando en cada publicación que Meta rechace por el token.
+- **Dev:** WF42 va **inactivo en dev** (sus alertas llegarían al mismo chat de administración). n8n exige que un subworkflow esté publicado para activar quien lo llama, así que la prueba lo activa y lo desactiva.
+
 ---
 
 ## 8. AWS Lambda — Procesador de video
